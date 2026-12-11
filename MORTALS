@@ -1,0 +1,3636 @@
+-- ============================================================================
+-- MORTAL HUB (FRESH FULL WORKING REWRITE)
+-- ============================================================================
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TextChatService = game:GetService("TextChatService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local VirtualUser = game:GetService("VirtualUser")
+local Stats = game:GetService("Stats")
+local TweenService = game:GetService("TweenService")
+
+local LocalPlayer = Players.LocalPlayer
+if not LocalPlayer then
+	Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
+	LocalPlayer = Players.LocalPlayer
+end
+
+local function resolveGuiParent()
+	local okP, pg = pcall(function()
+		return LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 10)
+	end)
+	if okP and typeof(pg) == "Instance" then
+		return pg
+	end
+	if type(gethui) == "function" then
+		local okG, g = pcall(gethui)
+		if okG and typeof(g) == "Instance" then
+			return g
+		end
+	end
+	local okC, cg = pcall(function()
+		return game:GetService("CoreGui")
+	end)
+	if okC and typeof(cg) == "Instance" then
+		return cg
+	end
+	return LocalPlayer
+end
+
+local PlayerGui = resolveGuiParent()
+
+-- ============================================================================
+-- CONSTANTS & OLD GUI CLEANUP
+-- ============================================================================
+local CREATOR = "MORTAL"
+local GANG = "MORTALS"
+local CLICK_SOUND_ID = "rbxassetid://12221967"
+local STAR_TEX = "rbxassetid://243098098"
+local MASK_IMAGE = "rbxthumb://type=Asset&id=82847967470164&w=420&h=420"
+local MAX_LEVEL = 5
+
+local OLD_GUI_NAMES = {
+	"MortalEightHub", "MortalAuraColorWheelGUI", "MortalAirWalkPad",
+	"PurpleMaskCustomUI", "MortalDeltaRecodeV4", "MortalCosmicRiftV48"
+}
+
+for _, name in ipairs(OLD_GUI_NAMES) do
+	pcall(function()
+		local g1 = PlayerGui:FindFirstChild(name)
+		if g1 then g1:Destroy() end
+	end)
+	pcall(function()
+		local cg = game:GetService("CoreGui")
+		local g2 = cg and cg:FindFirstChild(name)
+		if g2 then g2:Destroy() end
+	end)
+end
+
+-- ============================================================================
+-- COLORS & PRESETS
+-- ============================================================================
+local C_BG = Color3.fromRGB(5, 1, 13)
+local C_CARD = Color3.fromRGB(12, 2, 29)
+local C_OFF = Color3.fromRGB(16, 3, 38)
+local C_ON = Color3.fromRGB(84, 4, 162)
+local C_RING = Color3.fromRGB(112, 0, 218)
+local C_RIFT = Color3.fromRGB(142, 0, 255)
+local C_TEXT = Color3.fromRGB(242, 232, 255)
+local C_DIM = Color3.fromRGB(168, 118, 245)
+local C_BAR = Color3.fromRGB(4, 1, 9)
+local C_NEON = Color3.fromRGB(148, 35, 255)
+
+local AURA_MODES = {
+	"COLUMN",
+	"SURGE",
+	"SMOKE",
+	"STAR_RADIANCE",
+	"MORTALS_NEVERDIE",
+}
+
+local AURA_LABELS = {
+	COLUMN = "COLUMN",
+	SURGE = "SURGE",
+	SMOKE = "SMOKE",
+	STAR_RADIANCE = "SERAPHIC & STARDUST",
+	MORTALS_NEVERDIE = "MORTALS NEVERDIE",
+}
+
+local USER_ID_STR = tostring(LocalPlayer.UserId)
+local SAVE_PATH = "MortalHubAuraConfig_" .. USER_ID_STR .. ".json"
+local OWNER_ATTR = "MortalHubAuraOwner_" .. USER_ID_STR
+
+local COL_TEX = {
+	"rbxassetid://1084960679",
+	"rbxassetid://243098098",
+	"rbxassetid://6101261905",
+}
+
+local COL_CFG = {
+	[1] = { rate = 180, s0 = 1.4, s1 = 3.8, v0 = 3.8, v1 = 7.4, spr = 58, ay = 9.5, lb = 2.0, lr = 12 },
+	[2] = { rate = 260, s0 = 1.8, s1 = 5.0, v0 = 4.8, v1 = 9.0, spr = 68, ay = 12.0, lb = 2.8, lr = 15 },
+	[3] = { rate = 360, s0 = 2.2, s1 = 6.2, v0 = 5.8, v1 = 10.8, spr = 78, ay = 14.5, lb = 3.6, lr = 18 },
+	[4] = { rate = 480, s0 = 2.7, s1 = 7.6, v0 = 6.8, v1 = 12.8, spr = 88, ay = 17.5, lb = 4.5, lr = 21 },
+	[5] = { rate = 620, s0 = 3.2, s1 = 9.2, v0 = 8.0, v1 = 15.0, spr = 98, ay = 21.0, lb = 5.5, lr = 25 },
+}
+
+local SURGE_TEX = {
+	"rbxassetid://1084960679",
+	"rbxassetid://6101261905",
+	"rbxassetid://7712212245",
+}
+
+local SURGE_CFG = {
+	[1] = { rate = 45, s0 = 1.5, s1 = 4.0, v0 = 1.3, v1 = 3.2, spr = 115, wr = 20, im = 1.8, lb = 1.8, lr = 11 },
+	[2] = { rate = 75, s0 = 2.0, s1 = 5.2, v0 = 1.7, v1 = 4.0, spr = 135, wr = 32, im = 2.4, lb = 2.5, lr = 14 },
+	[3] = { rate = 115, s0 = 2.5, s1 = 6.6, v0 = 2.2, v1 = 5.0, spr = 155, wr = 48, im = 3.2, lb = 3.2, lr = 17 },
+	[4] = { rate = 160, s0 = 3.0, s1 = 8.0, v0 = 2.8, v1 = 6.2, spr = 175, wr = 68, im = 4.0, lb = 4.0, lr = 20 },
+	[5] = { rate = 220, s0 = 3.6, s1 = 9.8, v0 = 3.4, v1 = 7.5, spr = 195, wr = 95, im = 5.0, lb = 5.0, lr = 24 },
+}
+
+local SMOKE_CFG = {
+	[1] = { rm = 1.0, sm = 0.85, vm = 0.95, shards = true, surge = false },
+	[2] = { rm = 2.0, sm = 1.25, vm = 1.15, shards = true, surge = false },
+	[3] = { rm = 3.2, sm = 1.70, vm = 1.40, shards = true, surge = true },
+	[4] = { rm = 4.2, sm = 2.00, vm = 1.55, shards = true, surge = true },
+	[5] = { rm = 5.5, sm = 2.35, vm = 1.75, shards = true, surge = true },
+}
+
+local STAR_CFG = {
+	[1] = { rm = 2.0, vm = 0.95, burst = 14, sm = 0.85, sprm = 0.85, lb = 1.5, lr = 11 },
+	[2] = { rm = 3.2, vm = 1.10, burst = 22, sm = 1.02, sprm = 1.02, lb = 2.0, lr = 14 },
+	[3] = { rm = 4.8, vm = 1.25, burst = 32, sm = 1.20, sprm = 1.20, lb = 2.6, lr = 16 },
+	[4] = { rm = 6.8, vm = 1.42, burst = 44, sm = 1.40, sprm = 1.40, lb = 3.3, lr = 19 },
+	[5] = { rm = 9.5, vm = 1.62, burst = 60, sm = 1.62, sprm = 1.62, lb = 4.2, lr = 22 },
+}
+
+local ULT_CFG = { rm = 18.0, sm = 8.5, vm = 7.5 }
+
+-- ============================================================================
+-- STATE
+-- ============================================================================
+local State = {
+	EyeLocked = false,
+	TopEyeOpen = true,
+	AuraEnabled = false,
+	AuraModeIdx = 1,
+	AuraLevel = 1,
+	UltimateSpread = false,
+	AuraHue = 0.77,
+	AuraSat = 0.94,
+	AuraVal = 0.65,
+	AuraCustomColor = false,
+	Speed = false, SpeedVal = 16,
+	Jump = false, JumpVal = 50,
+	Fly = false, FlyVal = 50,
+	AirWalk = false, AirUp = false, AirDown = false, AirStep = 1.15,
+	Spin = false, SpinVal = 50,
+	EmoteSpeed = false, EmoteVal = 1,
+	ESPAll = false,
+	Noclip = false,
+	AntiSit = false,
+	ClickTP = false,
+	Target = "",
+	PlayerListOpen = false,
+	SpectateTarget = false,
+	LoopTP = false,
+	Orbit = false, OrbitSpeed = 3.5,
+	FollowTarget = false,
+	Mimic = false,
+	Bang = false,
+	FaceBang = false,
+	FrontBang = false,
+	MultiBang = false,
+	MultiBangSpeed = 2.2,
+	HeadSit = false,
+	ChatSpam = false,
+	SpamText = "",
+}
+
+local auraItems = {}
+local auraEmitters = {}
+local auraAttachments = {}
+local auraExtras = {}
+local auraFolder = nil
+local crackRoot = nil
+local lastWalkCrackPos = nil
+local wasAirborne = false
+local builtMode, builtLevel, builtUlt, builtChar, builtColorSig = nil, nil, nil, nil, nil
+local lastSurgeTick = -1
+
+local friendEspSet = {}
+local targetEspSet = {}
+local espStore = {}
+local tagStore = {}
+local verifiedUsers = { [LocalPlayer.UserId] = true }
+local noclipParts = {}
+local noclipAnchorY = nil
+local noclipJumpEnd = 0
+local mimicTracks = {}
+local lastMimicPlr = nil
+local airY = nil
+local airMoveDir = 0
+local airWalkWasMoving = false
+local orbitAngle = 0
+local lastSpamTick = 0
+local multiIdx = 1
+local lastMultiTick = 0
+local joinTimes = {}
+local notifiedFriends = {}
+local spectatedFriend = nil
+local lastSpecHum = nil
+local headSitActive = false
+local flyConn, flyVel, flyGyro = nil, nil, nil
+local flyAnimWasEnabled = false
+local syncFlyButton = nil
+
+-- ============================================================================
+-- HELPERS
+-- ============================================================================
+local function parseNum(raw, fallback, minVal)
+	local clean = tostring(raw or ""):gsub("[%s_,]", "")
+	if clean == "" then return fallback end
+	local n = tonumber(clean)
+	if n == nil or n ~= n then
+		local m = clean:match("^([+-]?%d+)")
+		if m then
+			local sgn = (m:sub(1, 1) == "-") and -1 or 1
+			local dig = m:gsub("^[+-]", "")
+			if #dig >= 309 then
+				n = sgn * 1e308
+			elseif #dig > 0 then
+				local head = dig:sub(1, math.min(15, #dig))
+				n = sgn * (tonumber(head) or 1) * (10 ^ (#dig - #head))
+			end
+		end
+	end
+	if n == nil or n ~= n then return fallback end
+	if n == math.huge then n = 1e308 elseif n == -math.huge then n = -1e308 end
+	if minVal and n < minVal then n = minVal end
+	return n
+end
+
+local function getRig()
+	local char = LocalPlayer.Character
+	if not char or not char.Parent then return nil, nil, nil, nil end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local root = char:FindFirstChild("HumanoidRootPart") or (hum and hum.RootPart)
+	local head = char:FindFirstChild("Head")
+	return char, hum, root, head
+end
+
+local function setJump(hum, val)
+	if not hum then return end
+	pcall(function()
+		hum.UseJumpPower = true
+		hum.JumpPower = val
+		if hum:GetAttribute("CharacterJumpPower") ~= nil then
+			hum:SetAttribute("CharacterJumpPower", val)
+		end
+	end)
+end
+
+local function getAvatarRatio(char, head)
+	local h = 5.0
+	if char then
+		local ok, ext = pcall(function() return char:GetExtentsSize() end)
+		if ok and typeof(ext) == "Vector3" and ext.Y > 1 then
+			h = ext.Y
+		elseif head and head:IsA("BasePart") then
+			h = math.max(2.5, head.Size.Y * 4.2)
+		end
+	end
+	return math.clamp(h / 5.0, 0.55, 2.6)
+end
+
+local function fmtTime(sec)
+	local s = math.max(0, math.floor(sec))
+	local h = math.floor(s / 3600)
+	local m = math.floor((s % 3600) / 60)
+	local r = s % 60
+	if h > 0 then return string.format("%dh %dm %ds", h, m, r)
+	elseif m > 0 then return string.format("%dm %ds", m, r)
+	else return string.format("%ds", r) end
+end
+
+local function getPingMs()
+	local ms = 0
+	pcall(function()
+		local dp = Stats and Stats.Network and Stats.Network:FindFirstChild("ServerStatsItem")
+			and Stats.Network.ServerStatsItem:FindFirstChild("Data Ping")
+		if dp and type(dp.GetValue) == "function" then
+			ms = math.floor(dp:GetValue())
+		end
+	end)
+	if ms == 0 then
+		pcall(function()
+			if LocalPlayer.GetNetworkPing then
+				ms = math.floor(LocalPlayer:GetNetworkPing() * 1000)
+			end
+		end)
+	end
+	return ms
+end
+
+local function checkFriend(plr)
+	if not plr or plr == LocalPlayer then return false end
+	local ok, res = pcall(function() return LocalPlayer:IsFriendsWith(plr.UserId) end)
+	return ok and res == true
+end
+
+local clickSnd = nil
+local function playSound(pitch)
+	if not clickSnd or not clickSnd.Parent then
+		pcall(function()
+			local s = Instance.new("Sound")
+			s.Name = "MortalHubClick"
+			s.SoundId = CLICK_SOUND_ID
+			s.Volume = 0.65
+			s.Parent = SoundService
+			clickSnd = s
+		end)
+	end
+	if clickSnd then
+		pcall(function()
+			clickSnd.PlaybackSpeed = pitch or 1
+			clickSnd.TimePosition = 0
+			clickSnd:Play()
+		end)
+	end
+end
+
+local function doRejoin()
+	pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer) end)
+	task.delay(1.5, function()
+		pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
+	end)
+end
+
+local function doServerHop()
+	task.spawn(function()
+		local cursor = ""
+		local pool = {}
+		for _ = 1, 5 do
+			local url = "https://games.roblox.com/v1/games/" .. tostring(game.PlaceId) .. "/servers/Public?sortOrder=Asc&limit=100"
+			if cursor ~= "" then url = url .. "&cursor=" .. HttpService:UrlEncode(cursor) end
+			local ok, raw = pcall(function() return game:HttpGet(url) end)
+			if not ok or not raw then break end
+			local decOk, data = pcall(function() return HttpService:JSONDecode(raw) end)
+			if not decOk or type(data) ~= "table" or type(data.data) ~= "table" then break end
+			for _, srv in ipairs(data.data) do
+				if type(srv) == "table" and srv.id and srv.id ~= game.JobId then
+					if (tonumber(srv.maxPlayers) or 0) > (tonumber(srv.playing) or 0) then
+						table.insert(pool, srv.id)
+					end
+				end
+			end
+			if #pool > 0 or not data.nextPageCursor or data.nextPageCursor == "" then break end
+			cursor = data.nextPageCursor
+		end
+		if #pool > 0 then
+			pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, pool[math.random(1, #pool)], LocalPlayer) end)
+		else
+			pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
+		end
+	end)
+end
+
+local function sendChat(msg)
+	local txt = tostring(msg or "")
+	if txt == "" then return end
+	local sent = false
+	pcall(function()
+		if TextChatService and TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+			local chs = TextChatService:FindFirstChild("TextChannels")
+			local gen = chs and (chs:FindFirstChild("RBXGeneral") or chs:GetChildren()[1])
+			if gen and type(gen.SendAsync) == "function" then
+				gen:SendAsync(txt)
+				sent = true
+			end
+		end
+	end)
+	if not sent then
+		pcall(function()
+			local ev = ReplicatedStorage and ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
+			local req = ev and ev:FindFirstChild("SayMessageRequest")
+			if req and type(req.FireServer) == "function" then
+				req:FireServer(txt, "All")
+			end
+		end)
+	end
+end
+
+local function addStroke(inst, col, thick, trans)
+	local st = Instance.new("UIStroke")
+	st.Color = col
+	st.Thickness = thick or 1.2
+	st.Transparency = trans or 0.15
+	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	st.Parent = inst
+	return st
+end
+
+local dragResetters = {}
+local function makeDraggable(target, handle, lockedCheck)
+	local h = handle or target
+	local dragging = false
+	local moved = false
+	local startInp = nil
+	local startPos = nil
+
+	local function stopDrag()
+		dragging = false
+	end
+	table.insert(dragResetters, stopDrag)
+
+	h.InputBegan:Connect(function(inp)
+		if lockedCheck and lockedCheck() then
+			stopDrag()
+			return
+		end
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			moved = false
+			startInp = inp.Position
+			startPos = target.Position
+		end
+	end)
+
+	h.InputChanged:Connect(function(inp)
+		if lockedCheck and lockedCheck() then
+			stopDrag()
+			return
+		end
+		if not dragging then return end
+		if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
+			local d = inp.Position - startInp
+			if d.Magnitude > 5 then moved = true end
+			target.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+		end
+	end)
+
+	h.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			stopDrag()
+		end
+	end)
+
+	return function()
+		local wasMoved = moved
+		moved = false
+		return wasMoved
+	end
+end
+
+local function makeEye(parent, w, h, irisSz, pupilSz, zIdx)
+	local white = Instance.new("Frame")
+	white.Size = UDim2.new(0, w, 0, h)
+	white.Position = UDim2.new(0.5, -w * 0.5, 0.5, -h * 0.5)
+	white.BackgroundColor3 = Color3.fromRGB(240, 228, 255)
+	white.BorderSizePixel = 0
+	white.ZIndex = zIdx
+	white.Parent = parent
+	Instance.new("UICorner", white).CornerRadius = UDim.new(1, 0)
+	addStroke(white, C_RIFT, 1.3, 0.08)
+
+	local iris = Instance.new("Frame")
+	iris.Size = UDim2.new(0, irisSz, 0, irisSz)
+	iris.Position = UDim2.new(0.5, -irisSz * 0.5, 0.5, -irisSz * 0.5)
+	iris.BackgroundColor3 = C_ON
+	iris.BorderSizePixel = 0
+	iris.ZIndex = zIdx + 1
+	iris.Parent = white
+	Instance.new("UICorner", iris).CornerRadius = UDim.new(1, 0)
+
+	local pupil = Instance.new("Frame")
+	pupil.Size = UDim2.new(0, pupilSz, 0, pupilSz)
+	pupil.Position = UDim2.new(0.5, -pupilSz * 0.5, 0.5, -pupilSz * 0.5)
+	pupil.BackgroundColor3 = C_BG
+	pupil.BorderSizePixel = 0
+	pupil.ZIndex = zIdx + 2
+	pupil.Parent = iris
+	Instance.new("UICorner", pupil).CornerRadius = UDim.new(1, 0)
+	return pupil
+end
+
+-- ============================================================================
+-- AURA CONFIG SAVE / LOAD
+-- ============================================================================
+local function saveAuraState()
+	local data = {
+		AuraEnabled = State.AuraEnabled == true,
+		AuraModeIdx = math.clamp(tonumber(State.AuraModeIdx) or 1, 1, #AURA_MODES),
+		AuraLevel = math.clamp(tonumber(State.AuraLevel) or 1, 1, MAX_LEVEL),
+		UltimateSpread = State.UltimateSpread == true,
+		AuraHue = math.clamp(tonumber(State.AuraHue) or 0.77, 0, 1),
+		AuraSat = math.clamp(tonumber(State.AuraSat) or 0.94, 0, 1),
+		AuraVal = math.clamp(tonumber(State.AuraVal) or 0.65, 0.18, 1),
+		AuraCustomColor = State.AuraCustomColor == true,
+	}
+	pcall(function()
+		if type(getgenv) == "function" then
+			local env = getgenv()
+			if type(env) == "table" then env.MortalHubAuraSaved = data end
+		end
+	end)
+	pcall(function()
+		if type(writefile) == "function" then
+			writefile(SAVE_PATH, HttpService:JSONEncode(data))
+		end
+	end)
+end
+
+local saveSeq = 0
+local function queueAuraSave()
+	saveSeq = saveSeq + 1
+	local cur = saveSeq
+	task.delay(0.18, function()
+		if cur == saveSeq then saveAuraState() end
+	end)
+end
+
+local function loadAuraState()
+	local loaded = nil
+	if type(isfile) == "function" and type(readfile) == "function" then
+		local okE, ex = pcall(isfile, SAVE_PATH)
+		if okE and ex then
+			local okR, raw = pcall(readfile, SAVE_PATH)
+			if okR and type(raw) == "string" and #raw > 0 then
+				local okD, dec = pcall(function() return HttpService:JSONDecode(raw) end)
+				if okD and type(dec) == "table" then loaded = dec end
+			end
+		end
+	end
+	if not loaded then
+		pcall(function()
+			if type(getgenv) == "function" then
+				local env = getgenv()
+				if type(env) == "table" and type(env.MortalHubAuraSaved) == "table" then
+					loaded = env.MortalHubAuraSaved
+				end
+			end
+		end)
+	end
+	if type(loaded) == "table" then
+		State.AuraEnabled = loaded.AuraEnabled == true
+		State.AuraModeIdx = math.clamp(tonumber(loaded.AuraModeIdx) or 1, 1, #AURA_MODES)
+		State.AuraLevel = math.clamp(tonumber(loaded.AuraLevel) or 1, 1, MAX_LEVEL)
+		State.UltimateSpread = loaded.UltimateSpread == true
+		State.AuraHue = math.clamp(tonumber(loaded.AuraHue) or 0.77, 0, 1)
+		State.AuraSat = math.clamp(tonumber(loaded.AuraSat) or 0.94, 0, 1)
+		State.AuraVal = math.clamp(tonumber(loaded.AuraVal) or 0.65, 0.18, 1)
+		State.AuraCustomColor = loaded.AuraCustomColor == true
+	end
+end
+
+-- ============================================================================
+-- TARGET & CHARACTER FEATURES
+-- ============================================================================
+local targetBox = nil
+local listBtn = nil
+local trollListFrame = nil
+local refreshAuraUI = nil
+local refreshTabs = {}
+local airGui = nil
+
+local function getQuery()
+	if targetBox and targetBox.Text and (targetBox.Text:gsub("%s+", "")) ~= "" then
+		return targetBox.Text
+	end
+	return State.Target
+end
+
+local function findTargetPlr(qRaw)
+	if not qRaw then return nil end
+	local q = string.lower((tostring(qRaw):gsub("^%s+", ""):gsub("%s+$", "")))
+	if q == "" then return nil end
+	local partials = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= LocalPlayer then
+			local u = string.lower(p.Name)
+			local d = string.lower(p.DisplayName or "")
+			if u == q or d == q then return p end
+			table.insert(partials, { p = p, u = u, d = d })
+		end
+	end
+	for _, item in ipairs(partials) do
+		if string.sub(item.u, 1, #q) == q or (item.d ~= "" and string.sub(item.d, 1, #q) == q) then
+			return item.p
+		end
+	end
+	for _, item in ipairs(partials) do
+		if string.find(item.u, q, 1, true) or (item.d ~= "" and string.find(item.d, q, 1, true)) then
+			return item.p
+		end
+	end
+	return nil
+end
+
+local function getActiveTarget()
+	local direct = findTargetPlr(getQuery())
+	if direct then return direct end
+	for p, on in pairs(targetEspSet) do
+		if on and p and p.Parent == Players then return p end
+	end
+	return nil
+end
+
+local function stopFly()
+	State.Fly = false
+	if flyConn then flyConn:Disconnect(); flyConn = nil end
+	if flyVel then pcall(function() flyVel:Destroy() end); flyVel = nil end
+	if flyGyro then pcall(function() flyGyro:Destroy() end); flyGyro = nil end
+	local char, hum = getRig()
+	if char and flyAnimWasEnabled then
+		pcall(function()
+			local sc = char:FindFirstChild("Animate")
+			if sc and sc:IsA("BaseScript") then sc.Enabled = true end
+		end)
+	end
+	flyAnimWasEnabled = false
+	if hum then pcall(function() hum.PlatformStand = false end) end
+	if syncFlyButton then pcall(syncFlyButton) end
+end
+
+local function startFly()
+	stopFly()
+	local char, hum, root = getRig()
+	if not hum or not root then return end
+	State.Fly = true
+	pcall(function()
+		local sc = char:FindFirstChild("Animate")
+		if sc and sc:IsA("BaseScript") then
+			flyAnimWasEnabled = sc.Enabled
+			sc.Enabled = false
+		end
+		local anim = hum:FindFirstChildOfClass("Animator")
+		if anim then
+			for _, tr in ipairs(anim:GetPlayingAnimationTracks()) do tr:Stop(0) end
+		end
+		hum.PlatformStand = true
+		root.CFrame = root.CFrame + Vector3.new(0, 3.5, 0)
+	end)
+
+	local bv = Instance.new("BodyVelocity")
+	bv.MaxForce = Vector3.new(1e7, 1e7, 1e7)
+	bv.Velocity = Vector3.zero
+	bv.Parent = root
+	flyVel = bv
+
+	local bg = Instance.new("BodyGyro")
+	bg.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
+	bg.P = 1e4
+	bg.Parent = root
+	flyGyro = bg
+
+	if syncFlyButton then pcall(syncFlyButton) end
+
+	flyConn = RunService.RenderStepped:Connect(function(dt)
+		if not State.Fly or not root or not root.Parent or not hum or not hum.Parent then
+			stopFly()
+			return
+		end
+		local cam = workspace.CurrentCamera
+		local move = hum.MoveDirection
+		local spd = math.max(0, tonumber(State.FlyVal) or 50)
+		local vel = Vector3.zero
+		if move.Magnitude > 0.05 and cam then
+			local cf = cam.CFrame
+			local rightFlat = Vector3.new(cf.RightVector.X, 0, cf.RightVector.Z)
+			if rightFlat.Magnitude > 1e-4 then rightFlat = rightFlat.Unit end
+			local lookFlat = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
+			local fwd = (lookFlat.Magnitude > 1e-4) and move:Dot(lookFlat.Unit) or move.Magnitude
+			local rgt = move:Dot(rightFlat)
+			local dir = (cf.LookVector * fwd) + (rightFlat * rgt)
+			vel = (dir.Magnitude > 1e-4) and (dir.Unit * math.clamp(move.Magnitude, 0, 1) * spd) or (move.Unit * spd)
+		elseif move.Magnitude > 0.05 then
+			vel = move.Unit * spd
+		end
+		pcall(function()
+			bv.Velocity = vel
+			root.AssemblyLinearVelocity = vel
+			if vel.Magnitude > 0.05 then
+				root.CFrame = root.CFrame + (vel * math.min(dt, 0.05))
+			end
+			if cam then bg.CFrame = cam.CFrame end
+		end)
+	end)
+end
+
+local function unseatWelds(char)
+	if not char then return end
+	for _, d in ipairs(char:GetDescendants()) do
+		if d:IsA("Weld") or d:IsA("WeldConstraint") or d:IsA("ManualWeld") then
+			if (d.Part0 and (d.Part0:IsA("Seat") or d.Part0:IsA("VehicleSeat")))
+				or (d.Part1 and (d.Part1:IsA("Seat") or d.Part1:IsA("VehicleSeat"))) then
+				pcall(function() d:Destroy() end)
+			end
+		end
+	end
+end
+
+local function applyAntiSit(hum, enabled)
+	if not hum or State.HeadSit then return end
+	pcall(function()
+		hum:SetStateEnabled(Enum.HumanoidStateType.Seated, not enabled)
+		if enabled and (hum.Sit or hum.SeatPart) then
+			hum.Sit = false
+			hum.SeatPart = nil
+			unseatWelds(hum.Parent)
+			if hum:GetState() == Enum.HumanoidStateType.Seated then
+				hum:ChangeState(Enum.HumanoidStateType.Running)
+			end
+		end
+	end)
+end
+
+local function applyNoclip(char, hum, enabled)
+	if hum then
+		pcall(function()
+			hum:SetStateEnabled(Enum.HumanoidStateType.Climbing, not enabled)
+			hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+			if enabled and hum:GetState() == Enum.HumanoidStateType.Climbing then
+				hum:ChangeState(Enum.HumanoidStateType.Running)
+			end
+		end)
+	end
+	if not char then
+		noclipAnchorY = nil
+		return
+	end
+	if enabled then
+		for _, p in ipairs(char:GetDescendants()) do
+			if p:IsA("BasePart") then
+				if noclipParts[p] == nil then noclipParts[p] = p.CanCollide end
+				pcall(function() p.CanCollide = false end)
+			end
+		end
+	else
+		noclipAnchorY = nil
+		for p, oldC in pairs(noclipParts) do
+			if p and p.Parent then pcall(function() p.CanCollide = oldC end) end
+			noclipParts[p] = nil
+		end
+	end
+end
+
+local function lockNoclipY(char, hum, hrp)
+	if not State.Noclip or State.Fly or State.AirWalk or not char or not hum or not hrp then
+		noclipAnchorY = nil
+		return
+	end
+	local now = os.clock()
+	local st = hum:GetState()
+	if hum.Jump or st == Enum.HumanoidStateType.Jumping or st == Enum.HumanoidStateType.Freefall then
+		noclipJumpEnd = now + 0.55
+		noclipAnchorY = nil
+		return
+	end
+	if now < noclipJumpEnd then return end
+	local vel = hrp.AssemblyLinearVelocity
+	if hum.MoveDirection.Magnitude > 0.05 then
+		if noclipAnchorY == nil then
+			noclipAnchorY = hrp.Position.Y
+		elseif math.abs(hrp.Position.Y - noclipAnchorY) > 0.08 then
+			local rot = hrp.CFrame - hrp.Position
+			hrp.CFrame = CFrame.new(hrp.Position.X, noclipAnchorY, hrp.Position.Z) * rot
+		end
+		if math.abs(vel.Y) > 0.1 then hrp.AssemblyLinearVelocity = Vector3.new(vel.X, 0, vel.Z) end
+	else
+		noclipAnchorY = hrp.Position.Y
+		if math.abs(vel.Y) > 0.1 then hrp.AssemblyLinearVelocity = Vector3.new(vel.X, 0, vel.Z) end
+	end
+end
+
+local function clearHeadSit(hum)
+	headSitActive = false
+	if hum then
+		pcall(function()
+			hum.Sit = false
+			hum:SetStateEnabled(Enum.HumanoidStateType.Seated, not State.AntiSit)
+			if hum:GetState() == Enum.HumanoidStateType.Seated then
+				hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+			end
+		end)
+	end
+end
+
+local function stepHeadSit(char, hum, hrp, tChar, tRoot, tHead)
+	if not hum or not hrp or not tChar or not tRoot then return end
+	local tRatio = getAvatarRatio(tChar, tHead)
+	local myRatio = getAvatarRatio(char, char:FindFirstChild("Head"))
+	local look = tRoot.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	flat = (flat.Magnitude < 1e-4) and Vector3.new(0, 0, -1) or flat.Unit
+	pcall(function()
+		hum:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+		hum.Sit = true
+		if hum:GetState() ~= Enum.HumanoidStateType.Seated then
+			hum:ChangeState(Enum.HumanoidStateType.Seated)
+		end
+	end)
+	local hPos = tHead and tHead.Position or (tRoot.Position + Vector3.new(0, 1.5 * tRatio, 0))
+	local topY = hPos.Y + ((tHead and tHead.Size.Y or (1.2 * tRatio)) * 0.5)
+	local sitPos = Vector3.new(hPos.X, topY + (1.05 * myRatio), hPos.Z)
+	hrp.AssemblyLinearVelocity = Vector3.zero
+	hrp.AssemblyAngularVelocity = Vector3.zero
+	hrp.CFrame = CFrame.lookAt(sitPos, sitPos + flat)
+end
+
+local function clearMimic()
+	for k, tr in pairs(mimicTracks) do
+		pcall(function() tr:Stop(0); tr:Destroy() end)
+		mimicTracks[k] = nil
+	end
+end
+
+local function getAnimTracks(hum)
+	local out = {}
+	if not hum then return out end
+	pcall(function()
+		local animator = hum:FindFirstChildOfClass("Animator")
+		if animator then
+			for _, tr in ipairs(animator:GetPlayingAnimationTracks()) do table.insert(out, tr) end
+		end
+		for _, tr in ipairs(hum:GetPlayingAnimationTracks()) do
+			local exists = false
+			for _, ex in ipairs(out) do
+				if ex == tr then exists = true; break end
+			end
+			if not exists then table.insert(out, tr) end
+		end
+	end)
+	return out
+end
+
+local function stepMimic(myChar, myHum, tPlr)
+	if tPlr ~= lastMimicPlr then
+		clearMimic()
+		lastMimicPlr = tPlr
+	end
+	if not myChar or not myHum or not tPlr or not tPlr.Character then
+		clearMimic()
+		return
+	end
+	local tHum = tPlr.Character:FindFirstChildOfClass("Humanoid")
+	if not tHum then
+		clearMimic()
+		return
+	end
+	local animator = myHum:FindFirstChildOfClass("Animator") or Instance.new("Animator", myHum)
+	local alive = {}
+	for idx, src in ipairs(getAnimTracks(tHum)) do
+		local animId = src.Animation and src.Animation.AnimationId
+		if src.IsPlaying and animId and animId ~= "" then
+			local key = tostring(animId) .. "#" .. tostring(idx)
+			alive[key] = true
+			local tr = mimicTracks[key]
+			if not tr then
+				local a = Instance.new("Animation")
+				a.AnimationId = animId
+				local ok, loaded = pcall(function() return animator:LoadAnimation(a) end)
+				if ok and loaded then
+					pcall(function() loaded.Priority = src.Priority end)
+					loaded.Looped = src.Looped
+					loaded:Play(0.05, 1, tonumber(src.Speed) or 1)
+					mimicTracks[key] = loaded
+					tr = loaded
+				end
+			end
+			if tr then
+				pcall(function()
+					if not tr.IsPlaying then tr:Play(0.05) end
+					tr.Looped = src.Looped
+					tr:AdjustSpeed(tonumber(src.Speed) or 1)
+				end)
+			end
+		end
+	end
+	for k, tr in pairs(mimicTracks) do
+		if not alive[k] then
+			pcall(function() tr:Stop(0.05); tr:Destroy() end)
+			mimicTracks[k] = nil
+		end
+	end
+end
+
+local function setAirWalk(on)
+	State.AirWalk = on == true
+	airMoveDir = 0
+	airWalkWasMoving = false
+	if airGui then airGui.Enabled = State.AirWalk end
+	local _, hum, hrp = getRig()
+	if State.AirWalk and hrp then
+		airY = hrp.Position.Y
+		if hum then
+			pcall(function()
+				hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+				hum:SetStateEnabled(Enum.HumanoidStateType.Freefall, false)
+				hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+				hum:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
+				if State.Speed then hum.WalkSpeed = math.max(0, tonumber(State.SpeedVal) or 16) end
+			end)
+		end
+	else
+		airY = nil
+		if hum then
+			pcall(function()
+				hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
+				hum:SetStateEnabled(Enum.HumanoidStateType.Freefall, true)
+				hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+				hum:SetStateEnabled(Enum.HumanoidStateType.Climbing, not State.Noclip)
+				hum.WalkSpeed = State.Speed and math.max(0, tonumber(State.SpeedVal) or 16) or 16
+				hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+			end)
+		end
+	end
+end
+
+-- ============================================================================
+-- TAGS & ESP
+-- ============================================================================
+local function clearTag(plr)
+	if tagStore[plr] then
+		pcall(function()
+			if tagStore[plr].bb then tagStore[plr].bb:Destroy() end
+		end)
+		tagStore[plr] = nil
+	end
+end
+
+local function isVerified(plr)
+	if not plr then return false end
+	if plr == LocalPlayer or verifiedUsers[plr.UserId] == true then return true end
+	local c = plr.Character
+	if c and (c:FindFirstChild("MortalHubMarker") or c:FindFirstChild("MortalsAuraFX", true)) then
+		verifiedUsers[plr.UserId] = true
+		return true
+	end
+	return false
+end
+
+local function markCharacter(char)
+	if not char then return end
+	pcall(function()
+		if not char:FindFirstChild("MortalHubMarker") then
+			local f = Instance.new("Folder")
+			f.Name = "MortalHubMarker"
+			f.Parent = char
+		end
+	end)
+end
+
+local function updateTag(plr)
+	if not isVerified(plr) then
+		clearTag(plr)
+		return
+	end
+	local c = plr.Character
+	local head = c and c:FindFirstChild("Head")
+	if not c or not head then
+		clearTag(plr)
+		return
+	end
+	local rec = tagStore[plr]
+	if not rec or rec.char ~= c or not rec.bb or not rec.bb.Parent then
+		clearTag(plr)
+		pcall(function()
+			local disp = plr.DisplayName
+			local w = math.clamp(#disp * 7.2 + 40, 108, 175)
+			local bb = Instance.new("BillboardGui")
+			bb.Name = "MortalMemberTag"
+			bb.Size = UDim2.new(0, w, 0, 24)
+			bb.StudsOffset = Vector3.new(0, 2.8, 0)
+			bb.AlwaysOnTop = true
+			bb.MaxDistance = 9999
+			bb.Parent = head
+
+			local bar = Instance.new("Frame")
+			bar.Size = UDim2.new(1, 0, 1, 0)
+			bar.BackgroundColor3 = C_BAR
+			bar.BackgroundTransparency = 0.04
+			bar.BorderSizePixel = 0
+			bar.Parent = bb
+			Instance.new("UICorner", bar).CornerRadius = UDim.new(0, 8)
+			addStroke(bar, C_RING, 1.7, 0.05)
+
+			local lay = Instance.new("UIListLayout")
+			lay.FillDirection = Enum.FillDirection.Horizontal
+			lay.HorizontalAlignment = Enum.HorizontalAlignment.Center
+			lay.VerticalAlignment = Enum.VerticalAlignment.Center
+			lay.Padding = UDim.new(0, 4)
+			lay.Parent = bar
+
+			local eyeWrap = Instance.new("Frame")
+			eyeWrap.Size = UDim2.new(0, 20, 0, 14)
+			eyeWrap.BackgroundTransparency = 1
+			eyeWrap.Parent = bar
+			local pupil = makeEye(eyeWrap, 18, 11, 7, 3, 5)
+
+			local lbl = Instance.new("TextLabel")
+			lbl.Size = UDim2.new(0, w - 30, 1, 0)
+			lbl.BackgroundTransparency = 1
+			lbl.Font = Enum.Font.GothamBlack
+			lbl.TextSize = 11
+			lbl.TextScaled = true
+			lbl.Text = disp
+			lbl.TextColor3 = C_NEON
+			lbl.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+			lbl.TextStrokeTransparency = 0
+			lbl.Parent = bar
+
+			tagStore[plr] = { char = c, bb = bb, pupil = pupil }
+		end)
+	elseif rec.pupil then
+		local t = os.clock()
+		rec.pupil.Position = UDim2.new(0.5 + math.cos(t * 2.2) * 0.12, -1.5, 0.5 + math.sin(t * 1.7) * 0.1, -1.5)
+	end
+end
+
+local function clearEsp(plr)
+	if espStore[plr] then
+		pcall(function()
+			if espStore[plr].hl then espStore[plr].hl:Destroy() end
+			if espStore[plr].bb then espStore[plr].bb:Destroy() end
+		end)
+		espStore[plr] = nil
+	end
+end
+
+local function drawEsp(plr, bodyCol, nameCol, mode)
+	local c = plr and plr.Character
+	local head = c and c:FindFirstChild("Head")
+	if not c or not head then
+		clearEsp(plr)
+		return
+	end
+	local rec = espStore[plr]
+	if not rec or rec.char ~= c or rec.mode ~= mode then
+		clearEsp(plr)
+		pcall(function()
+			local hl = Instance.new("Highlight")
+			hl.Name = "MortalESP_HL"
+			hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+			hl.FillTransparency = 0.42
+			hl.OutlineTransparency = 0.05
+			hl.FillColor = bodyCol
+			hl.OutlineColor = bodyCol
+			hl.Parent = c
+
+			local bb = Instance.new("BillboardGui")
+			bb.Name = "MortalESP_BB"
+			bb.Size = UDim2.new(0, 195, 0, mode == "TARGET" and 46 or 28)
+			bb.StudsOffset = Vector3.new(0, mode == "TARGET" and 3.5 or 2.6, 0)
+			bb.AlwaysOnTop = true
+			bb.MaxDistance = 9999
+			bb.Parent = head
+
+			if mode == "TARGET" then
+				local badge = Instance.new("TextLabel")
+				badge.Size = UDim2.new(0, 96, 0, 18)
+				badge.Position = UDim2.new(0.5, -48, 0, 0)
+				badge.BackgroundColor3 = Color3.fromRGB(255, 240, 40)
+				badge.BackgroundTransparency = 0.05
+				badge.Font = Enum.Font.GothamBlack
+				badge.TextSize = 11
+				badge.Text = "TARGET"
+				badge.TextColor3 = Color3.fromRGB(0, 0, 0)
+				badge.Parent = bb
+				Instance.new("UICorner", badge).CornerRadius = UDim.new(0, 5)
+				addStroke(badge, Color3.fromRGB(255, 230, 0), 2.2, 0)
+
+				local nm = Instance.new("TextLabel")
+				nm.Size = UDim2.new(1, 0, 0, 22)
+				nm.Position = UDim2.new(0, 0, 0, 20)
+				nm.BackgroundTransparency = 1
+				nm.Font = Enum.Font.GothamBold
+				nm.TextSize = 12
+				nm.Text = plr.DisplayName .. " (@" .. plr.Name .. ")"
+				nm.TextColor3 = nameCol
+				nm.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+				nm.TextStrokeTransparency = 0.15
+				nm.Parent = bb
+			else
+				local nm = Instance.new("TextLabel")
+				nm.Size = UDim2.new(1, 0, 1, 0)
+				nm.BackgroundTransparency = 1
+				nm.Font = Enum.Font.GothamBold
+				nm.TextSize = 12
+				nm.Text = plr.DisplayName .. " (@" .. plr.Name .. ")"
+				nm.TextColor3 = nameCol
+				nm.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+				nm.TextStrokeTransparency = 0.2
+				nm.Parent = bb
+			end
+			espStore[plr] = { char = c, mode = mode, hl = hl, bb = bb }
+		end)
+	end
+end
+
+local function refreshEsp()
+	local tgt = getActiveTarget()
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= LocalPlayer then
+			if tgt == p or targetEspSet[p] then
+				drawEsp(p, Color3.fromRGB(255, 25, 25), Color3.fromRGB(255, 235, 30), "TARGET")
+			elseif friendEspSet[p] then
+				drawEsp(p, Color3.fromRGB(30, 110, 255), Color3.fromRGB(155, 88, 35), "FRIEND")
+			elseif State.ESPAll then
+				drawEsp(p, Color3.fromRGB(145, 25, 255), Color3.fromRGB(45, 245, 95), "ALL")
+			else
+				clearEsp(p)
+			end
+		end
+	end
+end
+
+-- ============================================================================
+-- AURA ENGINE
+-- ============================================================================
+local function colorSig()
+	return string.format("%s:%.3f:%.3f:%.3f", tostring(State.AuraCustomColor), State.AuraHue, State.AuraSat, State.AuraVal)
+end
+
+local function pickedColor()
+	if not State.AuraCustomColor then return Color3.fromRGB(95, 0, 145) end
+	return Color3.fromHSV(
+		math.clamp(State.AuraHue, 0, 1),
+		math.clamp(State.AuraSat, 0, 1),
+		math.clamp(State.AuraVal, 0.18, 1)
+	)
+end
+
+local function scaleCol(c, f)
+	return Color3.new(math.clamp(c.R * f, 0, 1), math.clamp(c.G * f, 0, 1), math.clamp(c.B * f, 0, 1))
+end
+
+local function getPalette(modeName)
+	if not State.AuraCustomColor then
+		if modeName == "SURGE" then
+			return {
+				start = Color3.fromRGB(112, 12, 178), mid = Color3.fromRGB(86, 8, 142),
+				deep = Color3.fromRGB(64, 5, 110), fin = Color3.fromRGB(46, 3, 82),
+				out = Color3.fromRGB(135, 22, 208), light = Color3.fromRGB(104, 10, 168),
+			}
+		elseif modeName == "STAR_RADIANCE" then
+			return {
+				start = Color3.fromRGB(165, 235, 255), mid = Color3.fromRGB(45, 165, 255),
+				deep = Color3.fromRGB(25, 95, 225), fin = Color3.fromRGB(10, 55, 195),
+				out = Color3.fromRGB(115, 215, 255), light = Color3.fromRGB(55, 175, 255),
+			}
+		elseif modeName == "MORTALS_NEVERDIE" then
+			return {
+				start = Color3.fromRGB(175, 65, 255), mid = Color3.fromRGB(125, 20, 245),
+				deep = Color3.fromRGB(75, 8, 175), fin = Color3.fromRGB(35, 2, 95),
+				out = Color3.fromRGB(155, 45, 255), light = Color3.fromRGB(155, 35, 255),
+			}
+		end
+		return {
+			start = Color3.fromRGB(95, 0, 145), mid = Color3.fromRGB(68, 0, 108),
+			deep = Color3.fromRGB(45, 0, 75), fin = Color3.fromRGB(28, 0, 48),
+			out = Color3.fromRGB(125, 10, 190), light = Color3.fromRGB(88, 0, 138),
+		}
+	end
+	local b = pickedColor()
+	local m = (modeName == "SURGE") and 1.12 or 1.0
+	return {
+		start = scaleCol(b, math.clamp(1.0 * m, 0.15, 1.25)),
+		mid = scaleCol(b, math.clamp(0.75 * m, 0.12, 1.1)),
+		deep = scaleCol(b, math.clamp(0.52 * m, 0.08, 0.9)),
+		fin = scaleCol(b, math.clamp(0.32 * m, 0.05, 0.7)),
+		out = scaleCol(b, math.clamp(1.22 * m, 0.25, 1.45)),
+		light = scaleCol(b, math.clamp(0.95 * m, 0.15, 1.2)),
+	}
+end
+
+local function makeSeq(modeName)
+	local p = getPalette(modeName)
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0, p.start),
+		ColorSequenceKeypoint.new(0.45, p.mid),
+		ColorSequenceKeypoint.new(0.82, p.deep),
+		ColorSequenceKeypoint.new(1, p.fin),
+	})
+end
+
+local function tagAuraOwned(inst)
+	pcall(function()
+		inst:SetAttribute(OWNER_ATTR, true)
+		inst:SetAttribute("MortalAuraFX", true)
+	end)
+end
+
+local function clearAura()
+	for _, it in ipairs(auraItems) do
+		for _, k in ipairs({ "emitters", "spread" }) do
+			if it[k] then
+				for _, e in ipairs(it[k]) do
+					if typeof(e) == "Instance" and e:IsA("ParticleEmitter") then
+						pcall(function() e.Enabled = false; e:Clear(); e:Destroy() end)
+					elseif type(e) == "table" and e.pe then
+						pcall(function() e.pe.Enabled = false; e.pe:Clear(); e.pe:Destroy() end)
+					end
+				end
+			end
+		end
+		if it.light then pcall(function() it.light.Enabled = false; it.light:Destroy() end) end
+		if it.extras then for _, ex in ipairs(it.extras) do pcall(function() ex:Destroy() end) end end
+		for _, ck in ipairs({ "walk", "land" }) do
+			if it[ck] then
+				for _, c in ipairs(it[ck]) do pcall(function() if c.folder then c.folder:Destroy() end end) end
+				table.clear(it[ck])
+			end
+		end
+	end
+	table.clear(auraItems)
+
+	for _, e in ipairs(auraEmitters) do
+		if typeof(e) == "Instance" and e:IsA("ParticleEmitter") then
+			pcall(function() e.Enabled = false; e:Clear(); e:Destroy() end)
+		elseif type(e) == "table" and e.pe then
+			pcall(function() e.pe.Enabled = false; e.pe:Clear(); e.pe:Destroy() end)
+		end
+	end
+	table.clear(auraEmitters)
+
+	for _, a in ipairs(auraAttachments) do pcall(function() a:Destroy() end) end
+	table.clear(auraAttachments)
+
+	for _, ex in ipairs(auraExtras) do pcall(function() ex:Destroy() end) end
+	table.clear(auraExtras)
+
+	if auraFolder then pcall(function() auraFolder:Destroy() end); auraFolder = nil end
+	if crackRoot then pcall(function() crackRoot:Destroy() end); crackRoot = nil end
+
+	builtMode, builtLevel, builtUlt, builtChar, builtColorSig = nil, nil, nil, nil, nil
+	lastSurgeTick = -1
+	lastWalkCrackPos = nil
+	wasAirborne = false
+end
+
+local function recolorAura()
+	local mName = AURA_MODES[State.AuraModeIdx] or "COLUMN"
+	local seq = makeSeq(mName)
+	local pal = getPalette(mName)
+	for _, e in ipairs(auraEmitters) do
+		if typeof(e) == "Instance" and e:IsA("ParticleEmitter") and e.Parent then e.Color = seq
+		elseif type(e) == "table" and e.pe and e.pe.Parent then e.pe.Color = seq end
+	end
+	for _, it in ipairs(auraItems) do
+		for _, k in ipairs({ "emitters", "spread" }) do
+			if it[k] then
+				for _, e in ipairs(it[k]) do
+					if typeof(e) == "Instance" and e:IsA("ParticleEmitter") and e.Parent then e.Color = seq
+					elseif type(e) == "table" and e.pe and e.pe.Parent then e.pe.Color = seq end
+				end
+			end
+		end
+		if it.light and it.light.Parent then it.light.Color = pal.light end
+		if it.extras then
+			for _, ex in ipairs(it.extras) do
+				if ex and ex.Parent then
+					if ex:IsA("Highlight") then ex.FillColor = pal.deep; ex.OutlineColor = pal.out
+					elseif ex:IsA("PointLight") then ex.Color = pal.light end
+				end
+			end
+		end
+	end
+	for _, ex in ipairs(auraExtras) do
+		if ex and ex.Parent then
+			if ex:IsA("Highlight") then ex.FillColor = pal.deep; ex.OutlineColor = pal.out
+			elseif ex:IsA("PointLight") then ex.Color = pal.light end
+		end
+	end
+	builtColorSig = colorSig()
+end
+
+local function bodyParts(char, hrp)
+	local list = {}
+	for _, d in ipairs(char:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" and d.Size.Magnitude > 0.15 then
+			table.insert(list, d)
+		end
+	end
+	if #list == 0 then table.insert(list, hrp) end
+	return list
+end
+
+local function isLegPart(part)
+	local n = string.lower(part.Name)
+	return string.find(n, "leg", 1, true) or string.find(n, "foot", 1, true)
+		or string.find(n, "feet", 1, true) or string.find(n, "ankle", 1, true)
+		or string.find(n, "shin", 1, true) or string.find(n, "thigh", 1, true)
+end
+
+local function addUltSpread(char, mName, texArr, outList, extrasList)
+	local pal = getPalette(mName)
+	local hl = Instance.new("Highlight")
+	hl.Name = "MortalUltimateGlow"
+	hl.Adornee = char
+	hl.FillColor = pal.deep
+	hl.FillTransparency = 1
+	hl.OutlineColor = pal.out
+	hl.OutlineTransparency = 0
+	hl.DepthMode = Enum.HighlightDepthMode.Occluded
+	tagAuraOwned(hl)
+	hl.Parent = char
+	table.insert(extrasList, hl)
+	table.insert(auraExtras, hl)
+
+	local seq = makeSeq(mName)
+	local isCol = mName == "COLUMN"
+	local offs = { Vector3.new(-0.45, 0.25, 0), Vector3.new(0.45, -0.25, 0) }
+	for _, part in ipairs(bodyParts(char, char:FindFirstChild("HumanoidRootPart"))) do
+		if part.Name ~= "HumanoidRootPart" then
+			local lb = isLegPart(part) and 1.25 or 1.0
+			for i = 1, 2 do
+				local att = Instance.new("Attachment")
+				att.Position = offs[i]
+				tagAuraOwned(att)
+				att.Parent = part
+				table.insert(auraAttachments, att)
+
+				local pe = Instance.new("ParticleEmitter")
+				pe.Name = "MortalUltimateAuraSpread"
+				tagAuraOwned(pe)
+				pe.Texture = texArr and texArr[((i - 1) % #texArr) + 1] or STAR_TEX
+				pe.Color = seq
+				pe.EmissionDirection = isCol and Enum.NormalId.Top or Enum.NormalId.Front
+				pe.Size = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, math.clamp((isCol and 0.7 or 0.95) * ULT_CFG.sm * lb, 0.1, 24)),
+					NumberSequenceKeypoint.new(0.55, math.clamp((isCol and 2.1 or 1.75) * ULT_CFG.sm * lb, 0.2, 42)),
+					NumberSequenceKeypoint.new(1, 0),
+				})
+				pe.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, mName == "SMOKE" and 0.48 or 0.26),
+					NumberSequenceKeypoint.new(0.55, mName == "SMOKE" and 0.64 or 0.44),
+					NumberSequenceKeypoint.new(1, 1),
+				})
+				pe.Lifetime = NumberRange.new(0.6, 1.35)
+				pe.Rate = math.clamp(22 * ULT_CFG.rm * lb, 25, 850)
+				pe.Speed = NumberRange.new(math.clamp(3.5 * ULT_CFG.vm, 1, 95), math.clamp(8.5 * ULT_CFG.vm, 2, 135))
+				pe.SpreadAngle = isCol and Vector2.new(180, 180) or Vector2.new(360, 360)
+				pe.Drag = isCol and 2.4 or 1.1
+				pe.Acceleration = Vector3.new(0, isCol and 28 or 10, 0)
+				pe.RotSpeed = NumberRange.new(-180, 180)
+				pe.LightEmission = mName == "STAR_RADIANCE" and 0.85 or 0
+				pe.Enabled = true
+				pe.Parent = att
+				table.insert(outList, pe)
+				table.insert(auraEmitters, pe)
+			end
+		end
+	end
+end
+
+local function groundYAt(pos, fallback)
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Exclude
+	local excl = {}
+	if LocalPlayer.Character then table.insert(excl, LocalPlayer.Character) end
+	if auraFolder then table.insert(excl, auraFolder) end
+	if crackRoot then table.insert(excl, crackRoot) end
+	rp.FilterDescendantsInstances = excl
+	local ok, hit = pcall(function()
+		return workspace:Raycast(pos + Vector3.new(0, 2, 0), Vector3.new(0, -16, 0), rp)
+	end)
+	if ok and hit then return hit.Position.Y, true end
+	return fallback, false
+end
+
+local function makeCrackSegment(parent, p0, p1, thick, mega, edgeCol)
+	local core = Instance.new("Part")
+	tagAuraOwned(core)
+	core.Size = Vector3.new(thick * (mega and 2.5 or 1.85), 0.12, 1)
+	core.Color = Color3.fromRGB(3, 1, 7)
+	core.Material = Enum.Material.SmoothPlastic
+	core.Anchored = true; core.CanCollide = false; core.CanQuery = false; core.CanTouch = false; core.CastShadow = false
+	core.Parent = parent
+
+	local edge = Instance.new("Part")
+	tagAuraOwned(edge)
+	edge.Size = Vector3.new(thick * (mega and 1.15 or 0.78), 0.14, 1)
+	edge.Color = edgeCol
+	edge.Material = Enum.Material.Neon
+	edge.Transparency = 0.05
+	edge.Anchored = true; edge.CanCollide = false; edge.CanQuery = false; edge.CanTouch = false; edge.CastShadow = false
+	edge.Parent = parent
+
+	return { core = core, edge = edge, p0 = p0, p1 = p1 }
+end
+
+local function syncCrackSegment(seg)
+	local y0, ok0 = groundYAt(seg.p0, seg.p0.Y)
+	local y1, ok1 = groundYAt(seg.p1, seg.p1.Y)
+	if not ok0 and not ok1 then
+		seg.core.Transparency = 1
+		seg.edge.Transparency = 1
+		return
+	end
+	local a = Vector3.new(seg.p0.X, y0 + 0.04, seg.p0.Z)
+	local b = Vector3.new(seg.p1.X, y1 + 0.04, seg.p1.Z)
+	local dist = (b - a).Magnitude
+	if dist < 0.05 then return end
+	local cf = CFrame.lookAt((a + b) * 0.5, b)
+	seg.core.Size = Vector3.new(seg.core.Size.X, 0.12, dist * 1.16)
+	seg.edge.Size = Vector3.new(seg.edge.Size.X, 0.14, dist * 1.09)
+	seg.core.CFrame = cf
+	seg.edge.CFrame = cf * CFrame.new(0, 0.015, 0)
+end
+
+local function makeCrackLabel(parent, scale, col)
+	local part = Instance.new("Part")
+	tagAuraOwned(part)
+	part.Size = Vector3.new(0.2, 0.2, 0.2)
+	part.Transparency = 1
+	part.Anchored = true; part.CanCollide = false; part.CanQuery = false; part.CanTouch = false; part.CastShadow = false
+	part.Parent = parent
+
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.new(0, 190 * scale, 0, 30 * scale)
+	bb.AlwaysOnTop = true
+	bb.Parent = part
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, 0, 1, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Font = Enum.Font.GothamBlack
+	lbl.TextScaled = true
+	lbl.Text = "MORTALS NEVERDIE"
+	lbl.TextColor3 = col
+	lbl.TextStrokeColor3 = Color3.fromRGB(8, 1, 18)
+	lbl.TextStrokeTransparency = 0
+	lbl.Parent = bb
+	addStroke(lbl, Color3.fromRGB(80, 10, 185), 2, 0)
+	return { part = part, lbl = lbl }
+end
+
+local function spawnWalkCrack(item, gPos, dir, scale)
+	if not item.cFolder or not item.cFolder.Parent then return end
+	local pal = getPalette("MORTALS_NEVERDIE")
+	local node = Instance.new("Folder")
+	tagAuraOwned(node)
+	node.Parent = item.cFolder
+	local segs = {}
+	for b = 1, 4 do
+		local ang = math.atan2(dir.Z, dir.X) + (((b - 2.5) / 2) * 1.35)
+		local cur = gPos
+		for s = 1, 2 do
+			ang = ang + (((s % 2 == 0) and 1 or -1) * 0.52)
+			local nxt = cur + Vector3.new(math.cos(ang), 0, math.sin(ang)) * (0.72 * scale)
+			table.insert(segs, makeCrackSegment(node, cur, nxt, 0.25 * scale, false, pal.out))
+			cur = nxt
+		end
+	end
+	table.insert(item.walk, {
+		folder = node, segs = segs, badge = makeCrackLabel(node, scale, pal.start),
+		pos = gPos, born = os.clock(), life = 1.8
+	})
+	if #item.walk > 8 then
+		local old = table.remove(item.walk, 1)
+		pcall(function() old.folder:Destroy() end)
+	end
+end
+
+local function spawnLandCrack(item, gPos, scale)
+	if not item.cFolder or not item.cFolder.Parent then return end
+	local pal = getPalette("MORTALS_NEVERDIE")
+	local node = Instance.new("Folder")
+	tagAuraOwned(node)
+	node.Parent = item.cFolder
+	local segs = {}
+	local reach = 9.0 * scale
+	for i = 1, 10 do
+		local ang = ((i - 1) / 10) * math.pi * 2
+		local cur = gPos
+		for s = 1, 3 do
+			ang = ang + (((s % 2 == 0) and 1 or -1) * 0.42)
+			local nxt = cur + Vector3.new(math.cos(ang), 0, math.sin(ang)) * (reach / 3)
+			table.insert(segs, makeCrackSegment(node, cur, nxt, 0.36 * scale, true, pal.out))
+			cur = nxt
+		end
+	end
+	table.insert(item.land, {
+		folder = node, segs = segs, badge = makeCrackLabel(node, scale * 1.2, pal.start),
+		pos = gPos, born = os.clock(), life = 2.4
+	})
+	if #item.land > 4 then
+		local old = table.remove(item.land, 1)
+		pcall(function() old.folder:Destroy() end)
+	end
+end
+
+local function buildAura(char, hrp)
+	if not char or not hrp then return end
+	local mName = AURA_MODES[State.AuraModeIdx] or "COLUMN"
+	local lvl = math.clamp(math.floor(tonumber(State.AuraLevel) or 1), 1, MAX_LEVEL)
+	local ult = State.UltimateSpread == true
+	clearAura()
+
+	builtMode = mName
+	builtLevel = lvl
+	builtUlt = ult
+	builtChar = char
+	builtColorSig = colorSig()
+
+	local folder = Instance.new("Folder")
+	folder.Name = "MortalsAuraFX"
+	tagAuraOwned(folder)
+	folder.Parent = char
+	auraFolder = folder
+
+	local pal = getPalette(mName)
+	local seq = makeSeq(mName)
+	local emitters = {}
+	local spread = {}
+	local extras = {}
+	local light = nil
+	local parts = bodyParts(char, hrp)
+
+	if mName == "SMOKE" then
+		local cfg = ult and ULT_CFG or (SMOKE_CFG[lvl] or SMOKE_CFG[1])
+		if ult then addUltSpread(char, "SMOKE", SURGE_TEX, spread, extras) end
+		local offs = { Vector3.new(-0.32, 0.22, 0), Vector3.new(0.32, -0.22, 0) }
+		for _, part in ipairs(parts) do
+			local lb = (isLegPart(part) and (ult or lvl >= 3)) and 1.25 or ((isLegPart(part) and lvl == 2) and 1.1 or 1.0)
+			for i = 1, 2 do
+				local att = Instance.new("Attachment")
+				att.Position = offs[i]
+				tagAuraOwned(att)
+				att.Parent = part
+				table.insert(auraAttachments, att)
+
+				local pe = Instance.new("ParticleEmitter")
+				pe.Name = "MortalDarkNeonAura"
+				tagAuraOwned(pe)
+				pe.Color = seq
+				pe.Size = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, math.clamp(0.8 * cfg.sm * lb, 0.1, 18)),
+					NumberSequenceKeypoint.new(0.55, math.clamp(1.85 * cfg.sm * lb, 0.2, 32)),
+					NumberSequenceKeypoint.new(1, 0),
+				})
+				pe.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, ult and 0.50 or 0.28),
+					NumberSequenceKeypoint.new(0.55, ult and 0.66 or 0.52),
+					NumberSequenceKeypoint.new(1, 1),
+				})
+				pe.Lifetime = NumberRange.new(0.5, 0.95)
+				pe.Rate = math.clamp(20 * cfg.rm * lb, ult and 25 or 8, ult and 650 or 320)
+				pe.Speed = NumberRange.new(math.clamp(2.8 * cfg.vm, 0.5, 70), math.clamp(7.2 * cfg.vm, 1, 110))
+				pe.SpreadAngle = Vector2.new(360, 360)
+				pe.RotSpeed = NumberRange.new(-140, 140)
+				pe.Enabled = true
+				pe.Parent = att
+				table.insert(emitters, pe)
+				table.insert(auraEmitters, pe)
+
+				if (ult and ULT_CFG.shards) or (not ult and cfg.shards) then
+					local sh = Instance.new("ParticleEmitter")
+					sh.Name = "MortalDarkNeonShards"
+					tagAuraOwned(sh)
+					sh.Color = seq
+					sh.Size = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, math.clamp(0.34 * cfg.sm * lb, 0.05, 10)),
+						NumberSequenceKeypoint.new(1, 0),
+					})
+					sh.Lifetime = NumberRange.new(0.35, 0.7)
+					sh.Rate = math.clamp(14 * cfg.rm * lb, 8, ult and 450 or 220)
+					sh.Speed = NumberRange.new(math.clamp(5 * cfg.vm, 1, 90), math.clamp(12 * cfg.vm, 2, 140))
+					sh.SpreadAngle = Vector2.new(360, 360)
+					sh.Enabled = true
+					sh.Parent = att
+					table.insert(emitters, sh)
+					table.insert(auraEmitters, sh)
+				end
+
+				if (ult and ULT_CFG.surge) or (not ult and cfg.surge) then
+					local sgPe = Instance.new("ParticleEmitter")
+					sgPe.Name = "MortalDarkNeonSurge"
+					tagAuraOwned(sgPe)
+					sgPe.Color = seq
+					sgPe.Size = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, math.clamp(1.1 * cfg.sm * lb, 0.2, 22)),
+						NumberSequenceKeypoint.new(0.7, math.clamp(2.4 * cfg.sm * lb, 0.4, 36)),
+						NumberSequenceKeypoint.new(1, 0),
+					})
+					sgPe.Lifetime = NumberRange.new(0.55, 1.0)
+					sgPe.Rate = math.clamp(16 * cfg.rm * lb, 14, ult and 550 or 260)
+					sgPe.Speed = NumberRange.new(math.clamp(3.5 * cfg.vm, 1, 80), math.clamp(9 * cfg.vm, 2, 120))
+					sgPe.SpreadAngle = Vector2.new(360, 360)
+					sgPe.RotSpeed = NumberRange.new(-180, 180)
+					sgPe.Enabled = true
+					sgPe.Parent = att
+					table.insert(emitters, sgPe)
+					table.insert(auraEmitters, sgPe)
+				end
+			end
+		end
+	elseif mName == "COLUMN" then
+		local cfg = COL_CFG[lvl] or COL_CFG[1]
+		for idx, bp in ipairs(parts) do
+			local pe = Instance.new("ParticleEmitter")
+			tagAuraOwned(pe)
+			pe.Texture = COL_TEX[((idx - 1) % 2) + 1]
+			pe.Color = seq
+			local baseSz = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, cfg.s0),
+				NumberSequenceKeypoint.new(0.5, (cfg.s0 + cfg.s1) * 0.56),
+				NumberSequenceKeypoint.new(1, cfg.s1 * 0.65),
+			})
+			pe.Size = baseSz
+			pe.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.30), NumberSequenceKeypoint.new(0.25, 0.08),
+				NumberSequenceKeypoint.new(0.72, 0.28), NumberSequenceKeypoint.new(1, 1),
+			})
+			pe.EmissionDirection = Enum.NormalId.Top
+			pe.Lifetime = NumberRange.new(0.55, 1.0)
+			local r = math.max(12, math.floor((cfg.rate / #parts) * (isLegPart(bp) and 1.8 or 1.0)))
+			pe.Rate = r
+			pe.Speed = NumberRange.new(cfg.v0, cfg.v1)
+			pe.SpreadAngle = Vector2.new(cfg.spr, cfg.spr)
+			pe.Drag = 2.0
+			pe.Acceleration = Vector3.new(0, cfg.ay, 0)
+			pe.Enabled = true
+			pe.Parent = bp
+			local rec = { pe = pe, baseRate = r, minRate = 12, baseSize = baseSz }
+			table.insert(emitters, rec)
+			table.insert(auraEmitters, rec)
+		end
+		light = Instance.new("PointLight")
+		tagAuraOwned(light)
+		light.Color = pal.light; light.Brightness = cfg.lb; light.Range = cfg.lr
+		light.Parent = hrp
+		if ult then addUltSpread(char, "COLUMN", COL_TEX, spread, extras) end
+	elseif mName == "SURGE" then
+		local cfg = SURGE_CFG[lvl] or SURGE_CFG[1]
+		for idx, bp in ipairs(parts) do
+			local pe = Instance.new("ParticleEmitter")
+			tagAuraOwned(pe)
+			pe.Texture = SURGE_TEX[((idx - 1) % #SURGE_TEX) + 1]
+			pe.Color = seq
+			local baseSz = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, cfg.s0),
+				NumberSequenceKeypoint.new(0.45, (cfg.s0 + cfg.s1) * 0.54),
+				NumberSequenceKeypoint.new(1, cfg.s1),
+			})
+			pe.Size = baseSz
+			pe.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.72), NumberSequenceKeypoint.new(0.22, 0.36),
+				NumberSequenceKeypoint.new(0.68, 0.58), NumberSequenceKeypoint.new(1, 1),
+			})
+			pe.Lifetime = NumberRange.new(1.0, 1.8)
+			local r = math.max(10, math.floor(cfg.rate / #parts))
+			pe.Rate = r
+			pe.Speed = NumberRange.new(cfg.v0, cfg.v1)
+			pe.SpreadAngle = Vector2.new(cfg.spr, cfg.spr)
+			pe.RotSpeed = NumberRange.new(-38, 38)
+			pe.Drag = 1.8
+			pe.Acceleration = Vector3.new(0, 1.6 + (lvl * 0.35), 0)
+			pe.Enabled = true
+			pe.Parent = bp
+			local rec = { pe = pe, baseRate = r, minRate = 10, baseSize = baseSz }
+			table.insert(emitters, rec)
+			table.insert(auraEmitters, rec)
+		end
+		light = Instance.new("PointLight")
+		tagAuraOwned(light)
+		light.Color = pal.light; light.Brightness = cfg.lb; light.Range = cfg.lr
+		light.Parent = hrp
+		if ult then addUltSpread(char, "SURGE", SURGE_TEX, spread, extras) end
+	elseif mName == "STAR_RADIANCE" then
+		local cfg = STAR_CFG[lvl] or STAR_CFG[1]
+		local sc = math.clamp(getAvatarRatio(char, char:FindFirstChild("Head")), 0.85, 1.40) * cfg.sm
+		local r = math.max(45, math.floor((110 * cfg.rm) / #parts))
+		for _, bp in ipairs(parts) do
+			local pe = Instance.new("ParticleEmitter")
+			tagAuraOwned(pe)
+			pe.Texture = STAR_TEX
+			pe.Color = seq
+			pe.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.65 * sc),
+				NumberSequenceKeypoint.new(0.55, 1.55 * sc),
+				NumberSequenceKeypoint.new(1, 0),
+			})
+			pe.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(0.60, 0.25), NumberSequenceKeypoint.new(1, 1),
+			})
+			pe.Lifetime = NumberRange.new(0.45, 0.8)
+			pe.Rate = r
+			pe.Speed = NumberRange.new(4.5 * cfg.vm, 11.5 * cfg.vm)
+			pe.SpreadAngle = Vector2.new(math.clamp(135 * cfg.sprm, 50, 180), math.clamp(135 * cfg.sprm, 50, 180))
+			pe.RotSpeed = NumberRange.new(-120, 120)
+			pe.Drag = 1.15
+			pe.LightEmission = 0.85
+			pe.Acceleration = Vector3.new(0, 6.0, 0)
+			pe.Enabled = true
+			pe.Parent = bp
+			local rec = { pe = pe, baseRate = r, minRate = 45 }
+			table.insert(emitters, rec)
+			table.insert(auraEmitters, rec)
+		end
+		light = Instance.new("PointLight")
+		tagAuraOwned(light)
+		light.Color = pal.light; light.Brightness = cfg.lb; light.Range = cfg.lr
+		light.Parent = hrp
+		if ult then addUltSpread(char, "STAR_RADIANCE", { STAR_TEX }, spread, extras) end
+		table.insert(auraItems, { mode = mName, emitters = emitters, spread = spread, extras = extras, light = light, lastBurst = -1 })
+		return
+	elseif mName == "MORTALS_NEVERDIE" then
+		local cfg = STAR_CFG[lvl] or STAR_CFG[1]
+		local sc = math.clamp(getAvatarRatio(char, char:FindFirstChild("Head")), 0.85, 1.40)
+		local cf = Instance.new("Folder")
+		cf.Name = "MortalsGroundCracks"
+		tagAuraOwned(cf)
+		cf.Parent = workspace
+		crackRoot = cf
+		light = Instance.new("PointLight")
+		tagAuraOwned(light)
+		light.Color = pal.light; light.Brightness = cfg.lb; light.Range = cfg.lr
+		light.Parent = hrp
+		if ult then addUltSpread(char, "MORTALS_NEVERDIE", { STAR_TEX, SURGE_TEX[1] }, spread, extras) end
+		table.insert(auraItems, { mode = mName, cFolder = cf, walk = {}, land = {}, spread = spread, extras = extras, scale = sc, light = light })
+		return
+	end
+
+	table.insert(auraItems, { mode = mName, emitters = emitters, spread = spread, extras = extras, light = light })
+end
+
+local function scaleNumSeq(seq, mult)
+	local kps = {}
+	for _, kp in ipairs(seq.Keypoints) do
+		table.insert(kps, NumberSequenceKeypoint.new(kp.Time, kp.Value * mult))
+	end
+	return NumberSequence.new(kps)
+end
+
+local function stepAura(now, char, hum, hrp)
+	local mName = AURA_MODES[State.AuraModeIdx] or "COLUMN"
+	local lvl = math.clamp(math.floor(tonumber(State.AuraLevel) or 1), 1, MAX_LEVEL)
+	local ult = State.UltimateSpread == true
+	local sig = colorSig()
+
+	if not State.AuraEnabled or not char or not hum or hum.Health <= 0 or not hrp then
+		if builtMode ~= nil or #auraEmitters > 0 or crackRoot ~= nil then clearAura() end
+		return
+	end
+
+	if builtChar ~= char or builtMode ~= mName or builtLevel ~= lvl or builtUlt ~= ult then
+		buildAura(char, hrp)
+	elseif builtColorSig ~= sig then
+		recolorAura()
+	end
+
+	if mName == "SMOKE" then return end
+
+	local flatVel = Vector3.new(hrp.AssemblyLinearVelocity.X, 0, hrp.AssemblyLinearVelocity.Z)
+	local idle = flatVel.Magnitude <= 1.2
+	local seq = makeSeq(mName)
+
+	for _, it in ipairs(auraItems) do
+		if mName == "SURGE" then
+			local cfg = SURGE_CFG[lvl] or SURGE_CFG[1]
+			local mf = math.clamp(flatVel.Magnitude / 16, 0, 2.5)
+			local rm = idle and cfg.im or (1 + mf * 1.2)
+			local sm = idle and 1.1 or (1 + mf * 0.2)
+			local tick = math.floor(now * 8)
+			local doBurst = (not ult) and (not idle) and (mf > 0.15) and (tick ~= lastSurgeTick)
+			if doBurst then lastSurgeTick = tick end
+			for _, rec in ipairs(it.emitters or {}) do
+				if rec.pe and rec.pe.Parent then
+					rec.pe.Enabled = true
+					rec.pe.Color = seq
+					rec.pe.Rate = math.max(rec.minRate or 8, math.floor(rec.baseRate * rm))
+					if rec.baseSize then rec.pe.Size = scaleNumSeq(rec.baseSize, sm) end
+					if doBurst then rec.pe:Emit(1) end
+				end
+			end
+			if it.light and it.light.Parent then
+				it.light.Range = cfg.lr
+				it.light.Brightness = cfg.lb + math.sin(now * 4.5) * 0.2
+			end
+		elseif mName == "COLUMN" then
+			local cfg = COL_CFG[lvl] or COL_CFG[1]
+			for _, rec in ipairs(it.emitters or {}) do
+				if rec.pe and rec.pe.Parent then
+					rec.pe.Enabled = true
+					rec.pe.Color = seq
+				end
+			end
+			if it.light and it.light.Parent then
+				it.light.Range = cfg.lr
+				it.light.Brightness = cfg.lb + math.sin(now * 4.5) * 0.2
+			end
+		elseif mName == "STAR_RADIANCE" then
+			local cfg = STAR_CFG[lvl] or STAR_CFG[1]
+			local tick = math.floor(now * (3.0 * cfg.vm))
+			local emitNow = tick ~= (it.lastBurst or -1)
+			if emitNow then it.lastBurst = tick end
+			for _, rec in ipairs(it.emitters or {}) do
+				if rec.pe and rec.pe.Parent then
+					rec.pe.Enabled = true
+					rec.pe.Color = seq
+					if emitNow then
+						rec.pe:Emit(math.max(2, math.floor((cfg.burst * (ult and 2 or 1)) / math.max(1, #it.emitters))))
+					end
+				end
+			end
+			if it.light and it.light.Parent then
+				it.light.Range = cfg.lr
+				it.light.Brightness = cfg.lb + math.sin(now * 6) * 0.2
+			end
+		elseif mName == "MORTALS_NEVERDIE" then
+			local cfg = STAR_CFG[lvl] or STAR_CFG[1]
+			local air = (hum.FloorMaterial == Enum.Material.Air) and (hrp.AssemblyLinearVelocity.Y < -2)
+			local gy, grounded = groundYAt(hrp.Position, hrp.Position.Y - 3)
+			local gPos = Vector3.new(hrp.Position.X, gy, hrp.Position.Z)
+			local sc = (it.scale or 1) * cfg.sm * (ult and 1.6 or 1.0)
+			if air then wasAirborne = true
+			elseif wasAirborne and grounded then
+				wasAirborne = false
+				spawnLandCrack(it, gPos, sc)
+			end
+			if not air and grounded and flatVel.Magnitude > 2.5 then
+				if not lastWalkCrackPos or (gPos - lastWalkCrackPos).Magnitude >= (3.2 / cfg.vm) then
+					lastWalkCrackPos = gPos
+					local md = (hum.MoveDirection.Magnitude > 0.1) and hum.MoveDirection.Unit or flatVel.Unit
+					spawnWalkCrack(it, gPos, md, sc)
+				end
+			end
+			local function stepCracks(arr)
+				for i = #arr, 1, -1 do
+					local c = arr[i]
+					local age = now - c.born
+					if age >= c.life then
+						pcall(function() c.folder:Destroy() end)
+						table.remove(arr, i)
+					else
+						for _, sgSeg in ipairs(c.segs) do syncCrackSegment(sgSeg) end
+						if c.badge and c.badge.part then
+							c.badge.part.CFrame = CFrame.new(c.pos + Vector3.new(0, 1.4 + age * 1.1, 0))
+							local fade = math.clamp((age - c.life * 0.65) / (c.life * 0.35), 0, 1)
+							c.badge.lbl.TextTransparency = fade
+							c.badge.lbl.TextStrokeTransparency = fade
+						end
+					end
+				end
+			end
+			stepCracks(it.walk or {})
+			stepCracks(it.land or {})
+		end
+	end
+end
+
+-- ============================================================================
+-- UI CONSTRUCTION
+-- ============================================================================
+local mainGui = Instance.new("ScreenGui")
+mainGui.Name = "MortalEightHub"
+mainGui.ResetOnSpawn = false
+mainGui.IgnoreGuiInset = true
+mainGui.DisplayOrder = 100
+mainGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+mainGui.Parent = PlayerGui
+
+local wheelGui = Instance.new("ScreenGui")
+wheelGui.Name = "MortalAuraColorWheelGUI"
+wheelGui.ResetOnSpawn = false
+wheelGui.IgnoreGuiInset = true
+wheelGui.DisplayOrder = 105
+wheelGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+wheelGui.Enabled = false
+wheelGui.Parent = PlayerGui
+
+airGui = Instance.new("ScreenGui")
+airGui.Name = "MortalAirWalkPad"
+airGui.ResetOnSpawn = false
+airGui.IgnoreGuiInset = true
+airGui.DisplayOrder = 99
+airGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+airGui.Enabled = false
+airGui.Parent = PlayerGui
+
+local maskToggle = Instance.new("ImageButton")
+maskToggle.Name = "MaskToggle"
+maskToggle.Size = UDim2.new(0, 65, 0, 65)
+maskToggle.Position = UDim2.new(0.05, 0, 0.35, 0)
+maskToggle.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+maskToggle.Image = MASK_IMAGE
+maskToggle.ScaleType = Enum.ScaleType.Fit
+maskToggle.AutoButtonColor = false
+maskToggle.ZIndex = 20
+maskToggle.Parent = mainGui
+Instance.new("UICorner", maskToggle).CornerRadius = UDim.new(1, 0)
+addStroke(maskToggle, Color3.fromRGB(165, 45, 255), 2.5, 0)
+
+local fpsBadge = Instance.new("TextLabel")
+fpsBadge.Size = UDim2.new(1, 14, 0, 15)
+fpsBadge.Position = UDim2.new(0, -7, 1, 2)
+fpsBadge.BackgroundColor3 = C_BAR
+fpsBadge.BackgroundTransparency = 0.08
+fpsBadge.Font = Enum.Font.GothamBlack
+fpsBadge.TextSize = 10
+fpsBadge.Text = ""
+fpsBadge.TextColor3 = C_NEON
+fpsBadge.ZIndex = 21
+fpsBadge.Parent = maskToggle
+Instance.new("UICorner", fpsBadge).CornerRadius = UDim.new(0, 6)
+addStroke(fpsBadge, C_RING, 1.1, 0.15)
+
+local topEyeBtn = Instance.new("TextButton")
+topEyeBtn.Name = "MortalThirdEyeCornerBtn"
+topEyeBtn.Size = UDim2.new(0, 44, 0, 32)
+topEyeBtn.Position = UDim2.new(1, -54, 0, 10)
+topEyeBtn.BackgroundColor3 = C_CARD
+topEyeBtn.Text = ""
+topEyeBtn.Active = true
+topEyeBtn.ZIndex = 25
+topEyeBtn.Parent = mainGui
+Instance.new("UICorner", topEyeBtn).CornerRadius = UDim.new(0, 10)
+addStroke(topEyeBtn, C_RIFT, 1.5, 0.1)
+local topEyePupil = makeEye(topEyeBtn, 26, 15, 10, 4, 26)
+
+local topBar = Instance.new("Frame")
+topBar.Name = "MortalThirdEyePanel"
+topBar.Size = UDim2.new(0, 292, 0, 32)
+topBar.Position = UDim2.new(1, -352, 0, 10)
+topBar.BackgroundColor3 = C_BAR
+topBar.BackgroundTransparency = 0.06
+topBar.Active = true
+topBar.Visible = State.TopEyeOpen
+topBar.ZIndex = 22
+topBar.Parent = mainGui
+Instance.new("UICorner", topBar).CornerRadius = UDim.new(0, 10)
+addStroke(topBar, C_RING, 1.6, 0.08)
+
+local topStatsLbl = Instance.new("TextLabel")
+topStatsLbl.Size = UDim2.new(0, 128, 1, 0)
+topStatsLbl.Position = UDim2.new(0, 6, 0, 0)
+topStatsLbl.BackgroundTransparency = 1
+topStatsLbl.Font = Enum.Font.GothamBold
+topStatsLbl.TextSize = 9
+topStatsLbl.Text = ""
+topStatsLbl.TextColor3 = C_TEXT
+topStatsLbl.TextXAlignment = Enum.TextXAlignment.Left
+topStatsLbl.ZIndex = 23
+topStatsLbl.Parent = topBar
+
+local function toggleAuraPower()
+	State.AuraEnabled = not State.AuraEnabled
+	if State.AuraEnabled then
+		local c, _, r = getRig()
+		if c and r then buildAura(c, r) end
+	else
+		clearAura()
+	end
+	if refreshAuraUI then refreshAuraUI() end
+	saveAuraState()
+	playSound(State.AuraEnabled and 1.15 or 0.9)
+end
+
+local topAuraBtn = Instance.new("TextButton")
+topAuraBtn.Size = UDim2.new(0, 72, 0, 22)
+topAuraBtn.Position = UDim2.new(0, 136, 0.5, -11)
+topAuraBtn.BackgroundColor3 = C_OFF
+topAuraBtn.Font = Enum.Font.GothamBlack
+topAuraBtn.TextSize = 9
+topAuraBtn.Text = ""
+topAuraBtn.TextColor3 = C_TEXT
+topAuraBtn.Active = true
+topAuraBtn.ZIndex = 26
+topAuraBtn.Parent = topBar
+Instance.new("UICorner", topAuraBtn).CornerRadius = UDim.new(0, 6)
+addStroke(topAuraBtn, C_RING, 1, 0.25)
+topAuraBtn.Activated:Connect(toggleAuraPower)
+
+local minusBtn = Instance.new("TextButton")
+minusBtn.Size = UDim2.new(0, 18, 0, 22)
+minusBtn.Position = UDim2.new(0, 212, 0.5, -11)
+minusBtn.BackgroundColor3 = C_OFF
+minusBtn.Font = Enum.Font.GothamBlack
+minusBtn.TextSize = 11
+minusBtn.Text = "-"
+minusBtn.TextColor3 = C_TEXT
+minusBtn.Active = true
+minusBtn.ZIndex = 26
+minusBtn.Parent = topBar
+Instance.new("UICorner", minusBtn).CornerRadius = UDim.new(0, 6)
+addStroke(minusBtn, C_RING, 1, 0.25)
+
+local topLvlLbl = Instance.new("TextLabel")
+topLvlLbl.Size = UDim2.new(0, 34, 0, 22)
+topLvlLbl.Position = UDim2.new(0, 232, 0.5, -11)
+topLvlLbl.BackgroundColor3 = C_BG
+topLvlLbl.Font = Enum.Font.GothamBlack
+topLvlLbl.TextSize = 10
+topLvlLbl.Text = ""
+topLvlLbl.TextColor3 = C_NEON
+topLvlLbl.ZIndex = 23
+topLvlLbl.Parent = topBar
+Instance.new("UICorner", topLvlLbl).CornerRadius = UDim.new(0, 6)
+addStroke(topLvlLbl, C_RING, 1, 0.25)
+
+local plusBtn = Instance.new("TextButton")
+plusBtn.Size = UDim2.new(0, 18, 0, 22)
+plusBtn.Position = UDim2.new(0, 268, 0.5, -11)
+plusBtn.BackgroundColor3 = C_OFF
+plusBtn.Font = Enum.Font.GothamBlack
+plusBtn.TextSize = 11
+plusBtn.Text = "+"
+plusBtn.TextColor3 = C_TEXT
+plusBtn.Active = true
+plusBtn.ZIndex = 26
+plusBtn.Parent = topBar
+Instance.new("UICorner", plusBtn).CornerRadius = UDim.new(0, 6)
+addStroke(plusBtn, C_RING, 1, 0.25)
+
+minusBtn.Activated:Connect(function()
+	State.AuraLevel = math.max(1, State.AuraLevel - 1)
+	builtLevel = nil
+	if refreshAuraUI then refreshAuraUI() end
+	saveAuraState()
+	playSound(0.95)
+end)
+
+plusBtn.Activated:Connect(function()
+	State.AuraLevel = math.min(MAX_LEVEL, State.AuraLevel + 1)
+	builtLevel = nil
+	if refreshAuraUI then refreshAuraUI() end
+	saveAuraState()
+	playSound(1.1)
+end)
+
+topEyeBtn.Activated:Connect(function()
+	State.TopEyeOpen = not State.TopEyeOpen
+	topBar.Visible = State.TopEyeOpen
+	playSound(State.TopEyeOpen and 1.15 or 0.9)
+end)
+
+-- Main Window
+local win = Instance.new("Frame")
+win.Name = "MortalMainWindow"
+win.Size = UDim2.new(0, 440, 0, 320)
+win.Position = UDim2.new(0.5, -220, 0.5, -160)
+win.BackgroundColor3 = C_BG
+win.Visible = false
+win.Active = true
+win.ZIndex = 30
+win.Parent = mainGui
+Instance.new("UICorner", win).CornerRadius = UDim.new(0, 14)
+addStroke(win, C_RING, 2, 0.06)
+
+local headBar = Instance.new("Frame")
+headBar.Size = UDim2.new(1, 0, 0, 34)
+headBar.BackgroundColor3 = C_CARD
+headBar.Active = true
+headBar.ZIndex = 31
+headBar.Parent = win
+Instance.new("UICorner", headBar).CornerRadius = UDim.new(0, 14)
+
+local winTitle = Instance.new("TextLabel")
+winTitle.Size = UDim2.new(1, -80, 1, 0)
+winTitle.Position = UDim2.new(0, 12, 0, 0)
+winTitle.BackgroundTransparency = 1
+winTitle.Font = Enum.Font.GothamBlack
+winTitle.TextSize = 13
+winTitle.Text = GANG .. " HUB | BY " .. CREATOR
+winTitle.TextColor3 = C_TEXT
+winTitle.TextXAlignment = Enum.TextXAlignment.Left
+winTitle.ZIndex = 32
+winTitle.Parent = headBar
+
+local closeWinBtn = Instance.new("TextButton")
+closeWinBtn.Size = UDim2.new(0, 26, 0, 26)
+closeWinBtn.Position = UDim2.new(1, -32, 0, 4)
+closeWinBtn.BackgroundColor3 = C_ON
+closeWinBtn.Font = Enum.Font.GothamBlack
+closeWinBtn.TextSize = 12
+closeWinBtn.Text = "X"
+closeWinBtn.TextColor3 = C_TEXT
+closeWinBtn.ZIndex = 33
+closeWinBtn.Parent = headBar
+Instance.new("UICorner", closeWinBtn).CornerRadius = UDim.new(0, 7)
+closeWinBtn.MouseButton1Click:Connect(function()
+	win.Visible = false
+	playSound(0.9)
+end)
+
+local navScroll = Instance.new("ScrollingFrame")
+navScroll.Size = UDim2.new(0, 114, 1, -42)
+navScroll.Position = UDim2.new(0, 6, 0, 38)
+navScroll.BackgroundColor3 = C_CARD
+navScroll.ScrollBarThickness = 2
+navScroll.ZIndex = 31
+navScroll.Parent = win
+Instance.new("UICorner", navScroll).CornerRadius = UDim.new(0, 10)
+addStroke(navScroll, C_RING, 1.2, 0.25)
+
+local navLayout = Instance.new("UIListLayout", navScroll)
+navLayout.Padding = UDim.new(0, 4)
+navLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+navLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+	navScroll.CanvasSize = UDim2.new(0, 0, 0, navLayout.AbsoluteContentSize.Y + 8)
+end)
+
+local contentBox = Instance.new("Frame")
+contentBox.Size = UDim2.new(1, -130, 1, -42)
+contentBox.Position = UDim2.new(0, 124, 0, 38)
+contentBox.BackgroundColor3 = C_CARD
+contentBox.ZIndex = 31
+contentBox.Parent = win
+Instance.new("UICorner", contentBox).CornerRadius = UDim.new(0, 10)
+addStroke(contentBox, C_RING, 1.2, 0.25)
+
+local tabNames = { "Info", "Friends", "Player", "Exploits", "Troll", "Players Time", "Aura", "Spams" }
+local pages = {}
+local navBtns = {}
+
+local function openTab(idx)
+	for i, pg in ipairs(pages) do pg.Visible = (i == idx) end
+	for i, nb in ipairs(navBtns) do
+		nb.BackgroundColor3 = (i == idx) and C_ON or C_OFF
+		nb.TextColor3 = (i == idx) and C_TEXT or C_DIM
+	end
+	if refreshTabs[idx] then pcall(refreshTabs[idx]) end
+	playSound(1.05)
+end
+
+for idx, name in ipairs(tabNames) do
+	local pg = Instance.new("ScrollingFrame")
+	pg.Name = "Tab_" .. tostring(idx) .. "_" .. name:gsub("%s+", "_")
+	pg.Size = UDim2.new(1, -8, 1, -8)
+	pg.Position = UDim2.new(0, 4, 0, 4)
+	pg.BackgroundTransparency = 1
+	pg.ScrollBarThickness = 3
+	pg.Visible = (idx == 1)
+	pg.ZIndex = 32
+	pg.Parent = contentBox
+
+	local lay = Instance.new("UIListLayout", pg)
+	lay.Padding = UDim.new(0, 6)
+	lay.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	lay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		pg.CanvasSize = UDim2.new(0, 0, 0, lay.AbsoluteContentSize.Y + 10)
+	end)
+	pages[idx] = pg
+
+	local nb = Instance.new("TextButton")
+	nb.Size = UDim2.new(0.92, 0, 0, 28)
+	nb.BackgroundColor3 = (idx == 1) and C_ON or C_OFF
+	nb.Font = Enum.Font.GothamBold
+	nb.TextSize = 10
+	nb.Text = tostring(idx) .. ". " .. name
+	nb.TextColor3 = (idx == 1) and C_TEXT or C_DIM
+	nb.ZIndex = 32
+	nb.Parent = navScroll
+	Instance.new("UICorner", nb).CornerRadius = UDim.new(0, 7)
+	nb.MouseButton1Click:Connect(function() openTab(idx) end)
+	navBtns[idx] = nb
+end
+
+local function addBtn(parent, label, fn)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0.96, 0, 0, 28)
+	b.BackgroundColor3 = C_OFF
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 11
+	b.Text = label
+	b.TextColor3 = C_TEXT
+	b.ZIndex = 33
+	b.Parent = parent
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+	addStroke(b, C_RING, 1, 0.35)
+	b.MouseButton1Click:Connect(function()
+		playSound(1.0)
+		if fn then fn(b) end
+	end)
+	return b
+end
+
+local function addToggle(parent, label, getter, setter)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0.96, 0, 0, 28)
+	local function sync()
+		local on = getter() == true
+		b.Text = label .. ": " .. (on and "ON" or "OFF")
+		b.BackgroundColor3 = on and C_ON or C_OFF
+	end
+	sync()
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 11
+	b.TextColor3 = C_TEXT
+	b.ZIndex = 33
+	b.Parent = parent
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+	addStroke(b, C_RING, 1, 0.35)
+	b.MouseButton1Click:Connect(function()
+		local nextOn = not (getter() == true)
+		setter(nextOn)
+		sync()
+		playSound(nextOn and 1.15 or 0.9)
+	end)
+	return b, sync
+end
+
+local function addInputRow(parent, label, getOn, setOn, getVal, setVal, minV, bindSync, onChange)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(0.96, 0, 0, 28)
+	row.BackgroundTransparency = 1
+	row.ZIndex = 33
+	row.Parent = parent
+
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0.64, -2, 1, 0)
+	b.BackgroundColor3 = C_OFF
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 11
+	b.TextColor3 = C_TEXT
+	b.ZIndex = 33
+	b.Parent = row
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+	addStroke(b, C_RING, 1, 0.35)
+
+	local box = Instance.new("TextBox")
+	box.Size = UDim2.new(0.36, -2, 1, 0)
+	box.Position = UDim2.new(0.64, 2, 0, 0)
+	box.BackgroundColor3 = C_BG
+	box.Font = Enum.Font.GothamBold
+	box.TextSize = 11
+	box.Text = tostring(getVal())
+	box.TextColor3 = C_NEON
+	box.ClearTextOnFocus = true
+	box.ZIndex = 33
+	box.Parent = row
+	Instance.new("UICorner", box).CornerRadius = UDim.new(0, 7)
+	addStroke(box, C_RING, 1, 0.35)
+
+	local function sync()
+		local on = getOn() == true
+		b.Text = label .. ": " .. (on and "ON" or "OFF")
+		b.BackgroundColor3 = on and C_ON or C_OFF
+	end
+	sync()
+	if bindSync then bindSync(sync) end
+
+	b.MouseButton1Click:Connect(function()
+		local n = parseNum(box.Text, getVal(), minV)
+		setVal(n)
+		box.Text = tostring(n)
+		local nextOn = not (getOn() == true)
+		setOn(nextOn, n)
+		sync()
+		playSound(nextOn and 1.15 or 0.9)
+	end)
+
+	box:GetPropertyChangedSignal("Text"):Connect(function()
+		if box.Text == "" then return end
+		local n = parseNum(box.Text, getVal(), minV)
+		setVal(n)
+		if onChange then pcall(onChange, n) end
+	end)
+
+	box.FocusLost:Connect(function()
+		local n = parseNum(box.Text, getVal(), minV)
+		setVal(n)
+		box.Text = tostring(n)
+		if onChange then pcall(onChange, n)
+		elseif getOn() == true then setOn(true, n) end
+	end)
+end
+
+-- ============================================================================
+-- TAB 1: INFO
+-- ============================================================================
+do
+	local p1 = pages[1]
+	local gangCard = Instance.new("Frame")
+	gangCard.Size = UDim2.new(0.96, 0, 0, 56)
+	gangCard.BackgroundColor3 = C_BG
+	gangCard.ZIndex = 33
+	gangCard.Parent = p1
+	Instance.new("UICorner", gangCard).CornerRadius = UDim.new(0, 8)
+	addStroke(gangCard, C_RING, 1.2, 0.25)
+
+	local gangTxt = Instance.new("TextLabel")
+	gangTxt.Size = UDim2.new(1, -12, 1, -6)
+	gangTxt.Position = UDim2.new(0, 6, 0, 3)
+	gangTxt.BackgroundTransparency = 1
+	gangTxt.Font = Enum.Font.GothamBold
+	gangTxt.TextSize = 11
+	gangTxt.TextColor3 = C_NEON
+	gangTxt.TextWrapped = true
+	gangTxt.ZIndex = 34
+	gangTxt.Text = "Creator: " .. CREATOR .. "\n" .. GANG .. " — Loyalty, brotherhood, and shadow dominance.\nMembers stand united across every server."
+	gangTxt.Parent = gangCard
+
+	local userCard = Instance.new("Frame")
+	userCard.Size = UDim2.new(0.96, 0, 0, 62)
+	userCard.BackgroundColor3 = C_BG
+	userCard.ZIndex = 33
+	userCard.Parent = p1
+	Instance.new("UICorner", userCard).CornerRadius = UDim.new(0, 8)
+	addStroke(userCard, C_RING, 1.2, 0.25)
+
+	local av = Instance.new("ImageLabel")
+	av.Size = UDim2.new(0, 48, 0, 48)
+	av.Position = UDim2.new(0, 8, 0, 7)
+	av.BackgroundColor3 = C_OFF
+	av.Image = "rbxthumb://type=AvatarHeadShot&id=" .. USER_ID_STR .. "&w=150&h=150"
+	av.ZIndex = 34
+	av.Parent = userCard
+	Instance.new("UICorner", av).CornerRadius = UDim.new(1, 0)
+	addStroke(av, C_RIFT, 1.4, 0.1)
+
+	local uLbl = Instance.new("TextLabel")
+	uLbl.Size = UDim2.new(1, -66, 1, -6)
+	uLbl.Position = UDim2.new(0, 62, 0, 3)
+	uLbl.BackgroundTransparency = 1
+	uLbl.Font = Enum.Font.GothamBold
+	uLbl.TextSize = 11
+	uLbl.TextXAlignment = Enum.TextXAlignment.Left
+	uLbl.TextColor3 = C_TEXT
+	uLbl.ZIndex = 34
+	uLbl.Text = "User ID: " .. USER_ID_STR .. "\nUser: @" .. LocalPlayer.Name
+	uLbl.Parent = userCard
+
+	local actRow = Instance.new("Frame")
+	actRow.Size = UDim2.new(0.96, 0, 0, 28)
+	actRow.BackgroundTransparency = 1
+	actRow.ZIndex = 33
+	actRow.Parent = p1
+
+	local rej = Instance.new("TextButton")
+	rej.Size = UDim2.new(0.5, -3, 1, 0)
+	rej.BackgroundColor3 = C_OFF
+	rej.Font = Enum.Font.GothamBold
+	rej.TextSize = 11
+	rej.Text = "REJOIN"
+	rej.TextColor3 = C_TEXT
+	rej.ZIndex = 33
+	rej.Parent = actRow
+	Instance.new("UICorner", rej).CornerRadius = UDim.new(0, 7)
+	addStroke(rej, C_RING, 1, 0.3)
+	rej.MouseButton1Click:Connect(function() playSound(1.0); doRejoin() end)
+
+	local hop = Instance.new("TextButton")
+	hop.Size = UDim2.new(0.5, -3, 1, 0)
+	hop.Position = UDim2.new(0.5, 3, 0, 0)
+	hop.BackgroundColor3 = C_OFF
+	hop.Font = Enum.Font.GothamBold
+	hop.TextSize = 11
+	hop.Text = "SERVER HOP"
+	hop.TextColor3 = C_TEXT
+	hop.ZIndex = 33
+	hop.Parent = actRow
+	Instance.new("UICorner", hop).CornerRadius = UDim.new(0, 7)
+	addStroke(hop, C_RING, 1, 0.3)
+	hop.MouseButton1Click:Connect(function() playSound(1.0); doServerHop() end)
+
+	addToggle(p1, "LOCK 1ST EYE", function() return State.EyeLocked end, function(v)
+		State.EyeLocked = v
+		if v then
+			for _, fn in ipairs(dragResetters) do pcall(fn) end
+		end
+	end)
+end
+
+-- ============================================================================
+-- TAB 2: FRIENDS
+-- ============================================================================
+local friendsBox = nil
+local buildFriendsList = nil
+local notifyFriendJoin = nil
+
+do
+	local p2 = pages[2]
+	local lay2 = p2:FindFirstChildOfClass("UIListLayout")
+	if lay2 then lay2.SortOrder = Enum.SortOrder.LayoutOrder end
+
+	local refBtn = addBtn(p2, "REFRESH FRIENDS LIST", function()
+		if buildFriendsList then buildFriendsList() end
+	end)
+	refBtn.LayoutOrder = -100
+
+	friendsBox = Instance.new("Frame")
+	friendsBox.LayoutOrder = 1
+	friendsBox.Size = UDim2.new(0.96, 0, 0, 170)
+	friendsBox.BackgroundTransparency = 1
+	friendsBox.ZIndex = 33
+	friendsBox.Parent = p2
+	local fl = Instance.new("UIListLayout", friendsBox)
+	fl.Padding = UDim.new(0, 4)
+	fl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	fl:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		friendsBox.Size = UDim2.new(0.96, 0, 0, math.max(36, fl.AbsoluteContentSize.Y + 6))
+	end)
+
+	buildFriendsList = function()
+		if not friendsBox then return end
+		for _, ch in ipairs(friendsBox:GetChildren()) do
+			if not ch:IsA("UIListLayout") then ch:Destroy() end
+		end
+		local cnt = 0
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= LocalPlayer and checkFriend(p) then
+				cnt = cnt + 1
+				local row = Instance.new("Frame")
+				row.Size = UDim2.new(0.98, 0, 0, 38)
+				row.BackgroundColor3 = C_BG
+				row.ZIndex = 33
+				row.Parent = friendsBox
+				Instance.new("UICorner", row).CornerRadius = UDim.new(0, 7)
+				addStroke(row, C_RING, 1, 0.3)
+
+				local pic = Instance.new("ImageLabel")
+				pic.Size = UDim2.new(0, 28, 0, 28)
+				pic.Position = UDim2.new(0, 5, 0.5, -14)
+				pic.BackgroundColor3 = C_OFF
+				pic.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(p.UserId) .. "&w=150&h=150"
+				pic.ZIndex = 34
+				pic.Parent = row
+				Instance.new("UICorner", pic).CornerRadius = UDim.new(1, 0)
+
+				local nl = Instance.new("TextLabel")
+				nl.Size = UDim2.new(1, -148, 1, 0)
+				nl.Position = UDim2.new(0, 38, 0, 0)
+				nl.BackgroundTransparency = 1
+				nl.Font = Enum.Font.GothamBold
+				nl.TextSize = 10
+				nl.TextXAlignment = Enum.TextXAlignment.Left
+				nl.TextColor3 = C_TEXT
+				nl.TextTruncate = Enum.TextTruncate.AtEnd
+				nl.ZIndex = 34
+				nl.Text = p.DisplayName .. " (@" .. p.Name .. ")"
+				nl.Parent = row
+
+				local function miniBtn(txt, xOff, colOff, cb)
+					local b = Instance.new("TextButton")
+					b.Size = UDim2.new(0, 34, 0, 24)
+					b.Position = UDim2.new(1, xOff, 0.5, -12)
+					b.BackgroundColor3 = colOff
+					b.Font = Enum.Font.GothamBlack
+					b.TextSize = 9
+					b.Text = txt
+					b.TextColor3 = C_TEXT
+					b.ZIndex = 34
+					b.Parent = row
+					Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+					b.MouseButton1Click:Connect(function() playSound(1.0); cb(b) end)
+					return b
+				end
+
+				miniBtn("TP", -110, C_OFF, function()
+					local _, _, myR = getRig()
+					local tR = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+					if myR and tR then myR.CFrame = tR.CFrame * CFrame.new(0, 0, 3) end
+				end)
+
+				miniBtn("SPEC", -74, spectatedFriend == p and C_ON or C_OFF, function(b)
+					local cam = workspace.CurrentCamera
+					if spectatedFriend == p then
+						spectatedFriend = nil
+						b.BackgroundColor3 = C_OFF
+						local _, myH = getRig()
+						if cam and myH then cam.CameraSubject = myH end
+					else
+						spectatedFriend = p
+						b.BackgroundColor3 = C_ON
+						local tH = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+						if cam and tH then cam.CameraSubject = tH end
+					end
+				end)
+
+				miniBtn("ESP", -38, friendEspSet[p] and C_ON or C_OFF, function(b)
+					friendEspSet[p] = not friendEspSet[p]
+					b.BackgroundColor3 = friendEspSet[p] and C_ON or C_OFF
+					refreshEsp()
+				end)
+			end
+		end
+		if cnt == 0 then
+			local empty = Instance.new("TextLabel")
+			empty.Size = UDim2.new(0.96, 0, 0, 30)
+			empty.BackgroundTransparency = 1
+			empty.Font = Enum.Font.GothamBold
+			empty.TextSize = 11
+			empty.TextColor3 = C_DIM
+			empty.ZIndex = 34
+			empty.Text = ""
+			empty.Parent = friendsBox
+		end
+	end
+
+	refreshTabs[2] = buildFriendsList
+
+	local banner = Instance.new("Frame")
+	banner.Name = "MortalFriendJoinBanner"
+	banner.Size = UDim2.new(0, 272, 0, 48)
+	banner.Position = UDim2.new(0.5, -136, 0, 14)
+	banner.BackgroundColor3 = C_BAR
+	banner.Active = true
+	banner.Visible = false
+	banner.ZIndex = 65
+	banner.Parent = mainGui
+	Instance.new("UICorner", banner).CornerRadius = UDim.new(0, 10)
+	addStroke(banner, C_RIFT, 1.6, 0.08)
+
+	local bannerLbl = Instance.new("TextLabel")
+	bannerLbl.Size = UDim2.new(1, -16, 1, -6)
+	bannerLbl.Position = UDim2.new(0, 8, 0, 3)
+	bannerLbl.BackgroundTransparency = 1
+	bannerLbl.Font = Enum.Font.GothamBlack
+	bannerLbl.TextSize = 10
+	bannerLbl.TextColor3 = C_NEON
+	bannerLbl.TextWrapped = true
+	bannerLbl.ZIndex = 66
+	bannerLbl.Parent = banner
+
+	local bToken = 0
+	local swipeY = nil
+	local function hideBanner()
+		bToken = bToken + 1
+		swipeY = nil
+		banner.Position = UDim2.new(0.5, -136, 0, -64)
+		banner.Visible = false
+	end
+
+	banner.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
+			swipeY = inp.Position.Y
+		end
+	end)
+	banner.InputChanged:Connect(function(inp)
+		if not banner.Visible or swipeY == nil then return end
+		if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseMovement then
+			local dy = inp.Position.Y - swipeY
+			if dy < 0 then
+				banner.Position = UDim2.new(0.5, -136, 0, 14 + dy)
+				if dy <= -24 then hideBanner() end
+			end
+		end
+	end)
+	banner.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
+			if banner.Visible and swipeY ~= nil then banner.Position = UDim2.new(0.5, -136, 0, 14) end
+			swipeY = nil
+		end
+	end)
+
+	notifyFriendJoin = function(p)
+		if not p or notifiedFriends[p.UserId] or not checkFriend(p) then return end
+		notifiedFriends[p.UserId] = true
+		bToken = bToken + 1
+		local tok = bToken
+		swipeY = nil
+		bannerLbl.Text = p.DisplayName .. " (@" .. p.Name .. ")"
+		banner.Position = UDim2.new(0.5, -136, 0, 14)
+		banner.Visible = true
+		playSound(1.25)
+		task.delay(5.0, function()
+			if bToken == tok and banner.Parent then hideBanner() end
+		end)
+	end
+end
+
+-- ============================================================================
+-- TAB 3: PLAYER
+-- ============================================================================
+do
+	local p3 = pages[3]
+	addInputRow(p3, "SPEED", function() return State.Speed end, function(on, v)
+		State.Speed = on; State.SpeedVal = v
+		local _, h = getRig()
+		if h then h.WalkSpeed = on and math.max(0, v) or 16 end
+	end, function() return State.SpeedVal end, function(v) State.SpeedVal = v end, 0, nil, function(v)
+		if State.Speed then local _, h = getRig(); if h then h.WalkSpeed = math.max(0, v) end end
+	end)
+
+	addInputRow(p3, "JUMP POWER", function() return State.Jump end, function(on, v)
+		State.Jump = on; State.JumpVal = v
+		local _, h = getRig()
+		setJump(h, on and math.max(0, v) or 50)
+	end, function() return State.JumpVal end, function(v) State.JumpVal = v end, 0, nil, function(v)
+		if State.Jump then local _, h = getRig(); setJump(h, math.max(0, v)) end
+	end)
+
+	addInputRow(p3, "FLY", function() return State.Fly end, function(on, v)
+		State.FlyVal = v
+		if on then startFly() else stopFly() end
+	end, function() return State.FlyVal end, function(v) State.FlyVal = v end, 0, function(fn)
+		syncFlyButton = fn
+	end, function(v)
+		State.FlyVal = v
+	end)
+
+	addToggle(p3, "AIR WALK", function() return State.AirWalk end, function(v) setAirWalk(v) end)
+
+	addInputRow(p3, "SPIN", function() return State.Spin end, function(on, v)
+		State.Spin = on; State.SpinVal = v
+	end, function() return State.SpinVal end, function(v) State.SpinVal = v end, nil)
+
+	addInputRow(p3, "EMOTE SPEED", function() return State.EmoteSpeed end, function(on, v)
+		State.EmoteSpeed = on; State.EmoteVal = v
+		if not on then
+			local _, h = getRig()
+			if h then
+				for _, tr in ipairs(getAnimTracks(h)) do pcall(function() tr:AdjustSpeed(1) end) end
+			end
+		end
+	end, function() return State.EmoteVal end, function(v) State.EmoteVal = v end, nil)
+end
+
+-- ============================================================================
+-- TAB 4: EXPLOITS
+-- ============================================================================
+do
+	local p4 = pages[4]
+	addToggle(p4, "ESP ALL", function() return State.ESPAll end, function(v) State.ESPAll = v; refreshEsp() end)
+	addToggle(p4, "NOCLIP", function() return State.Noclip end, function(v)
+		State.Noclip = v
+		local c, h, r = getRig()
+		applyNoclip(c, h, v)
+		noclipAnchorY = (v and r) and r.Position.Y or nil
+	end)
+	addToggle(p4, "ANTI SIT", function() return State.AntiSit end, function(v)
+		State.AntiSit = v
+		local c, h = getRig()
+		applyAntiSit(h, v)
+		if v then unseatWelds(c) end
+	end)
+	addToggle(p4, "CLICK TP", function() return State.ClickTP end, function(v) State.ClickTP = v end)
+end
+
+-- ============================================================================
+-- TAB 5: TROLL
+-- ============================================================================
+local function resetCam()
+	local cam = workspace.CurrentCamera
+	local _, myH = getRig()
+	if cam and myH then pcall(function() cam.CameraSubject = myH end) end
+	lastSpecHum = nil
+end
+
+local function closePlayerList()
+	State.PlayerListOpen = false
+	if trollListFrame then trollListFrame.Visible = false end
+	if listBtn then listBtn.BackgroundColor3 = C_OFF end
+end
+
+local function buildPlayerList()
+	if not trollListFrame then return end
+	for _, ch in ipairs(trollListFrame:GetChildren()) do
+		if not ch:IsA("UIListLayout") then ch:Destroy() end
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= LocalPlayer then
+			local row = Instance.new("Frame")
+			row.Size = UDim2.new(0.98, 0, 0, 34)
+			row.BackgroundColor3 = C_BG
+			row.ZIndex = 33
+			row.Parent = trollListFrame
+			Instance.new("UICorner", row).CornerRadius = UDim.new(0, 7)
+			addStroke(row, C_RING, 1, 0.3)
+
+			local av = Instance.new("ImageLabel")
+			av.Size = UDim2.new(0, 26, 0, 26)
+			av.Position = UDim2.new(0, 4, 0.5, -13)
+			av.BackgroundColor3 = C_OFF
+			av.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(p.UserId) .. "&w=150&h=150"
+			av.ZIndex = 34
+			av.Parent = row
+			Instance.new("UICorner", av).CornerRadius = UDim.new(1, 0)
+
+			local nm = Instance.new("TextLabel")
+			nm.Size = UDim2.new(1, -92, 1, 0)
+			nm.Position = UDim2.new(0, 34, 0, 0)
+			nm.BackgroundTransparency = 1
+			nm.Font = Enum.Font.GothamBold
+			nm.TextSize = 10
+			nm.TextXAlignment = Enum.TextXAlignment.Left
+			nm.TextColor3 = C_TEXT
+			nm.TextTruncate = Enum.TextTruncate.AtEnd
+			nm.ZIndex = 34
+			nm.Text = p.DisplayName .. " (@" .. p.Name .. ")"
+			nm.Parent = row
+
+			local tb = Instance.new("TextButton")
+			tb.Size = UDim2.new(0, 52, 0, 24)
+			tb.Position = UDim2.new(1, -56, 0.5, -12)
+			tb.BackgroundColor3 = (State.Target == p.Name) and C_ON or C_OFF
+			tb.Font = Enum.Font.GothamBlack
+			tb.TextSize = 9
+			tb.Text = "TROLL"
+			tb.TextColor3 = C_TEXT
+			tb.ZIndex = 34
+			tb.Parent = row
+			Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 6)
+			tb.MouseButton1Click:Connect(function()
+				State.Target = p.Name
+				if targetBox then targetBox.Text = p.Name end
+				refreshEsp()
+				closePlayerList()
+				playSound(1.1)
+			end)
+		end
+	end
+end
+
+do
+	local p5 = pages[5]
+	local tRow = Instance.new("Frame")
+	tRow.Size = UDim2.new(0.96, 0, 0, 28)
+	tRow.BackgroundTransparency = 1
+	tRow.ZIndex = 33
+	tRow.Parent = p5
+
+	targetBox = Instance.new("TextBox")
+	targetBox.Size = UDim2.new(0.70, -3, 1, 0)
+	targetBox.BackgroundColor3 = C_BG
+	targetBox.Font = Enum.Font.GothamBold
+	targetBox.TextSize = 11
+	targetBox.Text = State.Target
+	targetBox.TextColor3 = C_TEXT
+	targetBox.ClearTextOnFocus = true
+	targetBox.ZIndex = 33
+	targetBox.Parent = tRow
+	Instance.new("UICorner", targetBox).CornerRadius = UDim.new(0, 7)
+	addStroke(targetBox, C_RING, 1, 0.35)
+
+	targetBox:GetPropertyChangedSignal("Text"):Connect(function()
+		State.Target = targetBox.Text
+		refreshEsp()
+	end)
+	targetBox.FocusLost:Connect(function()
+		State.Target = targetBox.Text
+		refreshEsp()
+	end)
+
+	listBtn = Instance.new("TextButton")
+	listBtn.Size = UDim2.new(0.30, -3, 1, 0)
+	listBtn.Position = UDim2.new(0.70, 3, 0, 0)
+	listBtn.BackgroundColor3 = State.PlayerListOpen and C_ON or C_OFF
+	listBtn.Font = Enum.Font.GothamBlack
+	listBtn.TextSize = 9
+	listBtn.Text = "PLAYERS"
+	listBtn.TextColor3 = C_TEXT
+	listBtn.ZIndex = 33
+	listBtn.Parent = tRow
+	Instance.new("UICorner", listBtn).CornerRadius = UDim.new(0, 7)
+	addStroke(listBtn, C_RING, 1, 0.35)
+
+	trollListFrame = Instance.new("Frame")
+	trollListFrame.Size = UDim2.new(0.96, 0, 0, 80)
+	trollListFrame.BackgroundTransparency = 1
+	trollListFrame.Visible = State.PlayerListOpen
+	trollListFrame.ZIndex = 33
+	trollListFrame.Parent = p5
+	local tl = Instance.new("UIListLayout", trollListFrame)
+	tl.Padding = UDim.new(0, 4)
+	tl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	tl:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		trollListFrame.Size = UDim2.new(0.96, 0, 0, math.max(36, tl.AbsoluteContentSize.Y + 6))
+	end)
+
+	listBtn.MouseButton1Click:Connect(function()
+		State.PlayerListOpen = not State.PlayerListOpen
+		trollListFrame.Visible = State.PlayerListOpen
+		listBtn.BackgroundColor3 = State.PlayerListOpen and C_ON or C_OFF
+		if State.PlayerListOpen then buildPlayerList() end
+		playSound(State.PlayerListOpen and 1.15 or 0.9)
+	end)
+
+	refreshTabs[5] = function()
+		if State.PlayerListOpen then buildPlayerList() end
+	end
+
+	addToggle(p5, "SPECTATE TARGET", function() return State.SpectateTarget end, function(v)
+		State.SpectateTarget = v
+		if not v then resetCam() end
+	end)
+
+	addBtn(p5, "TP ONCE", function()
+		local tp = findTargetPlr(getQuery())
+		local _, _, myR = getRig()
+		local tR = tp and tp.Character and tp.Character:FindFirstChild("HumanoidRootPart")
+		if myR and tR then myR.CFrame = tR.CFrame * CFrame.new(0, 0, 3) end
+	end)
+
+	addToggle(p5, "LOOP TP", function() return State.LoopTP end, function(v) State.LoopTP = v end)
+	addToggle(p5, "ORBIT", function() return State.Orbit end, function(v) State.Orbit = v end)
+	addToggle(p5, "FOLLOW TARGET", function() return State.FollowTarget end, function(v) State.FollowTarget = v end)
+	addToggle(p5, "MIMIC", function() return State.Mimic end, function(v)
+		State.Mimic = v
+		if not v then clearMimic() end
+	end)
+	addToggle(p5, "BANG", function() return State.Bang end, function(v) State.Bang = v end)
+	addToggle(p5, "FACE BANG", function() return State.FaceBang end, function(v) State.FaceBang = v end)
+	addToggle(p5, "FRONT BANG", function() return State.FrontBang end, function(v) State.FrontBang = v end)
+
+	addInputRow(p5, "MULTI BANG", function() return State.MultiBang end, function(on, v)
+		State.MultiBang = on
+		State.MultiBangSpeed = math.max(0.1, v)
+		multiIdx = 1
+		lastMultiTick = os.clock()
+	end, function() return State.MultiBangSpeed end, function(v)
+		State.MultiBangSpeed = math.max(0.1, v)
+	end, 0.1, nil, function(v)
+		State.MultiBangSpeed = math.max(0.1, v)
+	end)
+
+	addToggle(p5, "HS (HEAD SIT)", function() return State.HeadSit end, function(v)
+		State.HeadSit = v
+		if not v then local _, h = getRig(); clearHeadSit(h) end
+	end)
+end
+
+-- ============================================================================
+-- TAB 6: PLAYERS TIME
+-- ============================================================================
+local timeContainer = nil
+local timeLabels = {}
+
+local function syncTimeRows()
+	if not timeContainer then return end
+	local active = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		active[p] = true
+		if not timeLabels[p] or not timeLabels[p].Parent then
+			local l = Instance.new("TextLabel")
+			l.Size = UDim2.new(0.98, 0, 0, 24)
+			l.BackgroundColor3 = C_BG
+			l.Font = Enum.Font.GothamBold
+			l.TextSize = 10
+			l.TextColor3 = C_TEXT
+			l.ZIndex = 33
+			l.Parent = timeContainer
+			Instance.new("UICorner", l).CornerRadius = UDim.new(0, 6)
+			addStroke(l, C_RING, 1, 0.35)
+			timeLabels[p] = l
+		end
+	end
+	for p, l in pairs(timeLabels) do
+		if not active[p] then
+			pcall(function() l:Destroy() end)
+			timeLabels[p] = nil
+		end
+	end
+end
+
+local function updateTimeRows()
+	if not timeContainer then return end
+	syncTimeRows()
+	local now = os.clock()
+	for p, l in pairs(timeLabels) do
+		if l and l.Parent and p and p.Parent == Players then
+			l.Text = p.DisplayName .. " (@" .. p.Name .. ") : " .. fmtTime(now - (joinTimes[p] or now))
+		end
+	end
+end
+
+do
+	local p6 = pages[6]
+	local hdr6 = Instance.new("TextLabel")
+	hdr6.Size = UDim2.new(0.96, 0, 0, 24)
+	hdr6.BackgroundColor3 = C_BG
+	hdr6.Font = Enum.Font.GothamBlack
+	hdr6.TextSize = 11
+	hdr6.TextColor3 = C_NEON
+	hdr6.Text = "PLAYERS TIME"
+	hdr6.ZIndex = 33
+	hdr6.Parent = p6
+	Instance.new("UICorner", hdr6).CornerRadius = UDim.new(0, 7)
+	addStroke(hdr6, C_RING, 1, 0.3)
+
+	timeContainer = Instance.new("Frame")
+	timeContainer.Size = UDim2.new(0.96, 0, 0, 120)
+	timeContainer.BackgroundTransparency = 1
+	timeContainer.ZIndex = 33
+	timeContainer.Parent = p6
+	local sl = Instance.new("UIListLayout", timeContainer)
+	sl.Padding = UDim.new(0, 4)
+	sl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	sl:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		timeContainer.Size = UDim2.new(0.96, 0, 0, math.max(30, sl.AbsoluteContentSize.Y + 6))
+	end)
+	refreshTabs[6] = updateTimeRows
+end
+
+-- ============================================================================
+-- TAB 7: AURA & COLOR CIRCLE PICKER
+-- ============================================================================
+local modeBtn, ultBtn, wheelOpenBtn, colorStatusLbl = nil, nil, nil, nil
+local previewBox, previewLbl, ringOuter, ringDot, ringPad, shadeBox, shadeDot, shadePad = nil, nil, nil, nil, nil, nil, nil, nil
+
+do
+	local wf = Instance.new("Frame")
+	wf.Size = UDim2.new(0, 236, 0, 290)
+	wf.Position = UDim2.new(0.5, 136, 0.2, 0)
+	wf.BackgroundColor3 = Color3.fromRGB(14, 14, 18)
+	wf.BorderSizePixel = 0
+	wf.Active = true
+	wf.ZIndex = 62
+	wf.Parent = wheelGui
+	Instance.new("UICorner", wf).CornerRadius = UDim.new(0, 12)
+	addStroke(wf, Color3.fromRGB(95, 95, 118), 1.6, 0.08)
+
+	local wt = Instance.new("TextLabel")
+	wt.Size = UDim2.new(1, -44, 0, 24)
+	wt.Position = UDim2.new(0, 10, 0, 4)
+	wt.BackgroundTransparency = 1
+	wt.TextXAlignment = Enum.TextXAlignment.Left
+	wt.Text = "AURA COLOR CIRCLE"
+	wt.TextColor3 = Color3.fromRGB(235, 235, 245)
+	wt.Font = Enum.Font.GothamBold
+	wt.TextSize = 11
+	wt.ZIndex = 63
+	wt.Parent = wf
+
+	local wc = Instance.new("TextButton")
+	wc.Size = UDim2.new(0, 26, 0, 22)
+	wc.Position = UDim2.new(1, -34, 0, 5)
+	wc.BackgroundColor3 = Color3.fromRGB(55, 16, 26)
+	wc.BorderSizePixel = 0
+	wc.Text = "X"
+	wc.TextColor3 = Color3.fromRGB(255, 185, 185)
+	wc.Font = Enum.Font.GothamBold
+	wc.TextSize = 11
+	wc.ZIndex = 64
+	wc.Parent = wf
+	Instance.new("UICorner", wc).CornerRadius = UDim.new(0, 6)
+	wc.MouseButton1Click:Connect(function() wheelGui.Enabled = false; playSound(0.9) end)
+
+	previewBox = Instance.new("Frame")
+	previewBox.Size = UDim2.new(0, 46, 0, 28)
+	previewBox.Position = UDim2.new(0, 12, 0, 30)
+	previewBox.BackgroundColor3 = pickedColor()
+	previewBox.BorderSizePixel = 0
+	previewBox.ZIndex = 63
+	previewBox.Parent = wf
+	Instance.new("UICorner", previewBox).CornerRadius = UDim.new(0, 6)
+	addStroke(previewBox, Color3.fromRGB(255, 255, 255), 1.4, 0.1)
+
+	previewLbl = Instance.new("TextLabel")
+	previewLbl.Size = UDim2.new(1, -72, 0, 28)
+	previewLbl.Position = UDim2.new(0, 64, 0, 30)
+	previewLbl.BackgroundTransparency = 1
+	previewLbl.TextXAlignment = Enum.TextXAlignment.Left
+	previewLbl.Text = ""
+	previewLbl.TextColor3 = Color3.fromRGB(225, 225, 238)
+	previewLbl.Font = Enum.Font.GothamBold
+	previewLbl.TextSize = 10
+	previewLbl.ZIndex = 63
+	previewLbl.Parent = wf
+
+	local circleArea = Instance.new("Frame")
+	circleArea.Size = UDim2.new(0, 184, 0, 184)
+	circleArea.Position = UDim2.new(0.5, -92, 0, 64)
+	circleArea.BackgroundTransparency = 1
+	circleArea.ZIndex = 63
+	circleArea.Parent = wf
+
+	ringOuter = Instance.new("Frame")
+	ringOuter.Size = UDim2.new(1, 0, 1, 0)
+	ringOuter.BackgroundColor3 = Color3.fromRGB(26, 26, 32)
+	ringOuter.BorderSizePixel = 0
+	ringOuter.ZIndex = 63
+	ringOuter.Parent = circleArea
+	Instance.new("UICorner", ringOuter).CornerRadius = UDim.new(1, 0)
+
+	for i = 0, 35 do
+		local h = i / 36
+		local ang = (h * math.pi * 2) - (math.pi / 2)
+		local seg = Instance.new("Frame")
+		seg.Size = UDim2.new(0, 16, 0, 16)
+		seg.Position = UDim2.new(0.5 + math.cos(ang) * 0.425, -8, 0.5 + math.sin(ang) * 0.425, -8)
+		seg.BackgroundColor3 = Color3.fromHSV(h, 0.96, 1)
+		seg.BorderSizePixel = 0
+		seg.ZIndex = 64
+		seg.Parent = ringOuter
+		Instance.new("UICorner", seg).CornerRadius = UDim.new(1, 0)
+	end
+
+	ringDot = Instance.new("Frame")
+	ringDot.Size = UDim2.new(0, 14, 0, 14)
+	ringDot.Position = UDim2.new(0.5, -7, 0.5, -7)
+	ringDot.BackgroundColor3 = Color3.fromHSV(State.AuraHue, 1, 1)
+	ringDot.BorderSizePixel = 0
+	ringDot.ZIndex = 67
+	ringDot.Parent = ringOuter
+	Instance.new("UICorner", ringDot).CornerRadius = UDim.new(1, 0)
+	addStroke(ringDot, Color3.fromRGB(255, 255, 255), 2.2, 0)
+
+	ringPad = Instance.new("TextButton")
+	ringPad.Size = UDim2.new(1, 0, 1, 0)
+	ringPad.BackgroundTransparency = 1
+	ringPad.Text = ""
+	ringPad.ZIndex = 66
+	ringPad.Parent = ringOuter
+
+	shadeBox = Instance.new("Frame")
+	shadeBox.Size = UDim2.new(0, 96, 0, 96)
+	shadeBox.Position = UDim2.new(0.5, -48, 0.5, -48)
+	shadeBox.BackgroundColor3 = Color3.fromHSV(State.AuraHue, 1, 1)
+	shadeBox.BorderSizePixel = 0
+	shadeBox.ClipsDescendants = true
+	shadeBox.ZIndex = 68
+	shadeBox.Parent = circleArea
+	Instance.new("UICorner", shadeBox).CornerRadius = UDim.new(0, 8)
+	addStroke(shadeBox, Color3.fromRGB(235, 235, 245), 1.2, 0.1)
+
+	local satF = Instance.new("Frame")
+	satF.Size = UDim2.new(1, 0, 1, 0)
+	satF.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	satF.BorderSizePixel = 0
+	satF.ZIndex = 69
+	satF.Parent = shadeBox
+	Instance.new("UICorner", satF).CornerRadius = UDim.new(0, 8)
+	local satG = Instance.new("UIGradient")
+	satG.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(1, 1.0) })
+	satG.Parent = satF
+
+	local valF = Instance.new("Frame")
+	valF.Size = UDim2.new(1, 0, 1, 0)
+	valF.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+	valF.BorderSizePixel = 0
+	valF.ZIndex = 70
+	valF.Parent = shadeBox
+	Instance.new("UICorner", valF).CornerRadius = UDim.new(0, 8)
+	local valG = Instance.new("UIGradient")
+	valG.Rotation = 90
+	valG.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.0), NumberSequenceKeypoint.new(1, 0.12) })
+	valG.Parent = valF
+
+	shadeDot = Instance.new("Frame")
+	shadeDot.Size = UDim2.new(0, 14, 0, 14)
+	shadeDot.Position = UDim2.new(0.94, -7, 0.35, -7)
+	shadeDot.BackgroundColor3 = pickedColor()
+	shadeDot.BorderSizePixel = 0
+	shadeDot.ZIndex = 72
+	shadeDot.Parent = shadeBox
+	Instance.new("UICorner", shadeDot).CornerRadius = UDim.new(1, 0)
+	addStroke(shadeDot, Color3.fromRGB(255, 255, 255), 2.2, 0)
+
+	shadePad = Instance.new("TextButton")
+	shadePad.Size = UDim2.new(1, 0, 1, 0)
+	shadePad.BackgroundTransparency = 1
+	shadePad.Text = ""
+	shadePad.ZIndex = 71
+	shadePad.Parent = shadeBox
+
+	local dragMode = nil
+	local function applyHue(px, py)
+		local p, s = ringOuter.AbsolutePosition, ringOuter.AbsoluteSize
+		if s.X <= 1 or s.Y <= 1 then return end
+		local ang = math.atan2(py - (p.Y + s.Y * 0.5), px - (p.X + s.X * 0.5)) + (math.pi / 2)
+		if ang < 0 then ang = ang + (math.pi * 2) end
+		State.AuraCustomColor = true
+		State.AuraHue = math.clamp(ang / (math.pi * 2), 0, 1)
+		recolorAura()
+		if refreshAuraUI then refreshAuraUI() end
+		queueAuraSave()
+	end
+
+	local function applyShade(px, py)
+		local p, s = shadeBox.AbsolutePosition, shadeBox.AbsoluteSize
+		if s.X <= 1 or s.Y <= 1 then return end
+		State.AuraCustomColor = true
+		State.AuraSat = math.clamp((px - p.X) / s.X, 0.02, 1)
+		State.AuraVal = math.clamp(1 - (math.clamp((py - p.Y) / s.Y, 0, 1) * 0.82), 0.18, 1)
+		recolorAura()
+		if refreshAuraUI then refreshAuraUI() end
+		queueAuraSave()
+	end
+
+	ringPad.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			dragMode = "ring"; applyHue(inp.Position.X, inp.Position.Y)
+		end
+	end)
+	ringPad.InputChanged:Connect(function(inp)
+		if dragMode == "ring" and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+			applyHue(inp.Position.X, inp.Position.Y)
+		end
+	end)
+	ringPad.InputEnded:Connect(function(inp)
+		if (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) and dragMode == "ring" then
+			dragMode = nil; saveAuraState()
+		end
+	end)
+
+	shadePad.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			dragMode = "shade"; applyShade(inp.Position.X, inp.Position.Y)
+		end
+	end)
+	shadePad.InputChanged:Connect(function(inp)
+		if dragMode == "shade" and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+			applyShade(inp.Position.X, inp.Position.Y)
+		end
+	end)
+	shadePad.InputEnded:Connect(function(inp)
+		if (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) and dragMode == "shade" then
+			dragMode = nil; saveAuraState()
+		end
+	end)
+
+	local resetColBtn = Instance.new("TextButton")
+	resetColBtn.Size = UDim2.new(1, -24, 0, 24)
+	resetColBtn.Position = UDim2.new(0, 12, 0, 256)
+	resetColBtn.BackgroundColor3 = Color3.fromRGB(48, 10, 72)
+	resetColBtn.BorderSizePixel = 0
+	resetColBtn.Text = "RESET DEFAULT COLOR"
+	resetColBtn.TextColor3 = Color3.fromRGB(238, 212, 255)
+	resetColBtn.Font = Enum.Font.GothamBold
+	resetColBtn.TextSize = 10
+	resetColBtn.ZIndex = 64
+	resetColBtn.Parent = wf
+	Instance.new("UICorner", resetColBtn).CornerRadius = UDim.new(0, 6)
+	resetColBtn.MouseButton1Click:Connect(function()
+		State.AuraCustomColor = false
+		State.AuraHue = 0.77; State.AuraSat = 0.94; State.AuraVal = 0.65
+		recolorAura()
+		if refreshAuraUI then refreshAuraUI() end
+		saveAuraState()
+		playSound(1.0)
+	end)
+
+	makeDraggable(wf, wt, nil)
+
+	local p7 = pages[7]
+	modeBtn = addBtn(p7, "", function()
+		State.AuraModeIdx = (State.AuraModeIdx % #AURA_MODES) + 1
+		builtMode = nil
+		if State.AuraEnabled then
+			local c, _, r = getRig()
+			if c and r then buildAura(c, r) else clearAura() end
+		else
+			clearAura()
+		end
+		if refreshAuraUI then refreshAuraUI() end
+		saveAuraState()
+	end)
+
+	ultBtn = addBtn(p7, "", function()
+		State.UltimateSpread = not State.UltimateSpread
+		builtUlt = nil
+		if State.AuraEnabled then
+			local c, _, r = getRig()
+			if c and r then buildAura(c, r) end
+		end
+		if refreshAuraUI then refreshAuraUI() end
+		saveAuraState()
+	end)
+
+	wheelOpenBtn = addBtn(p7, "COLOR CIRCLE PICKER", function()
+		wheelGui.Enabled = not wheelGui.Enabled
+		if refreshAuraUI then refreshAuraUI() end
+	end)
+
+	colorStatusLbl = Instance.new("TextLabel")
+	colorStatusLbl.Size = UDim2.new(0.96, 0, 0, 28)
+	colorStatusLbl.BackgroundColor3 = C_BG
+	colorStatusLbl.Font = Enum.Font.GothamBold
+	colorStatusLbl.TextSize = 10
+	colorStatusLbl.TextColor3 = C_DIM
+	colorStatusLbl.ZIndex = 33
+	colorStatusLbl.Text = ""
+	colorStatusLbl.Parent = p7
+	Instance.new("UICorner", colorStatusLbl).CornerRadius = UDim.new(0, 7)
+	addStroke(colorStatusLbl, C_RING, 1, 0.35)
+
+	refreshAuraUI = function()
+		local mName = AURA_MODES[State.AuraModeIdx] or "COLUMN"
+		local mLbl = AURA_LABELS[mName] or mName
+		local lvl = math.clamp(math.floor(tonumber(State.AuraLevel) or 1), 1, MAX_LEVEL)
+		local col = pickedColor()
+		local colInfo = State.AuraCustomColor
+			and string.format("H:%d S:%d%% V:%d%%", math.floor(State.AuraHue * 360), math.floor(State.AuraSat * 100), math.floor(State.AuraVal * 100))
+			or "PRESET"
+
+		topLvlLbl.Text = "LV." .. tostring(lvl)
+		topAuraBtn.Text = "AURA: " .. (State.AuraEnabled and "ON" or "OFF")
+		topAuraBtn.BackgroundColor3 = State.AuraEnabled and C_ON or C_OFF
+		modeBtn.Text = "MODE: " .. mLbl
+		ultBtn.Text = "ULTIMATE AURA SPREAD: " .. (State.UltimateSpread and "ON" or "OFF")
+		ultBtn.BackgroundColor3 = State.UltimateSpread and C_ON or C_OFF
+		colorStatusLbl.Text = "COLOR: " .. colInfo .. " | LV." .. tostring(lvl)
+		previewBox.BackgroundColor3 = col
+		shadeDot.BackgroundColor3 = col
+		shadeBox.BackgroundColor3 = Color3.fromHSV(State.AuraHue, 1, 1)
+		previewLbl.Text = colInfo
+		shadeDot.Position = UDim2.new(math.clamp(State.AuraSat, 0, 1), -7, math.clamp((1 - State.AuraVal) / 0.82, 0, 1), -7)
+		local rad = (State.AuraHue * math.pi * 2) - (math.pi / 2)
+		ringDot.Position = UDim2.new(0.5 + math.cos(rad) * 0.425, -7, 0.5 + math.sin(rad) * 0.425, -7)
+		ringDot.BackgroundColor3 = Color3.fromHSV(State.AuraHue, 1, 1)
+	end
+end
+
+-- ============================================================================
+-- TAB 8: SPAMS & AIR WALK BUTTONS
+-- ============================================================================
+do
+	local p8 = pages[8]
+	local spBox = Instance.new("TextBox")
+	spBox.Size = UDim2.new(0.96, 0, 0, 28)
+	spBox.BackgroundColor3 = C_BG
+	spBox.Font = Enum.Font.GothamBold
+	spBox.TextSize = 11
+	spBox.Text = State.SpamText
+	spBox.TextColor3 = C_TEXT
+	spBox.ClearTextOnFocus = true
+	spBox.ZIndex = 33
+	spBox.Parent = p8
+	Instance.new("UICorner", spBox).CornerRadius = UDim.new(0, 7)
+	addStroke(spBox, C_RING, 1, 0.35)
+	spBox.FocusLost:Connect(function()
+		State.SpamText = spBox.Text
+	end)
+
+	addToggle(p8, "CHAT SPAM", function() return State.ChatSpam end, function(v)
+		State.ChatSpam = v
+		lastSpamTick = 0
+	end)
+
+	local upBtn = Instance.new("TextButton")
+	upBtn.Size = UDim2.new(0, 44, 0, 44)
+	upBtn.Position = UDim2.new(1, -135, 1, -155)
+	upBtn.BackgroundColor3 = C_ON
+	upBtn.TextColor3 = C_TEXT
+	upBtn.Text = "UP"
+	upBtn.Font = Enum.Font.GothamBlack
+	upBtn.TextSize = 11
+	upBtn.Active = true
+	upBtn.Parent = airGui
+	Instance.new("UICorner", upBtn).CornerRadius = UDim.new(1, 0)
+	addStroke(upBtn, C_RIFT, 1.5, 0.1)
+
+	local dnBtn = Instance.new("TextButton")
+	dnBtn.Size = UDim2.new(0, 44, 0, 44)
+	dnBtn.Position = UDim2.new(1, -135, 1, -102)
+	dnBtn.BackgroundColor3 = C_OFF
+	dnBtn.TextColor3 = C_TEXT
+	dnBtn.Text = "DOWN"
+	dnBtn.Font = Enum.Font.GothamBlack
+	dnBtn.TextSize = 9
+	dnBtn.Active = true
+	dnBtn.Parent = airGui
+	Instance.new("UICorner", dnBtn).CornerRadius = UDim.new(1, 0)
+	addStroke(dnBtn, C_RIFT, 1.5, 0.1)
+
+	upBtn.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then airMoveDir = 1 end
+	end)
+	upBtn.InputEnded:Connect(function(inp)
+		if (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) and airMoveDir == 1 then airMoveDir = 0 end
+	end)
+	dnBtn.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then airMoveDir = -1 end
+	end)
+	dnBtn.InputEnded:Connect(function(inp)
+		if (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) and airMoveDir == -1 then airMoveDir = 0 end
+	end)
+end
+
+-- ============================================================================
+-- DRAG BINDINGS, EVENTS & RUNTIME LOOPS
+-- ============================================================================
+local checkMaskMoved = makeDraggable(maskToggle, maskToggle, function() return State.EyeLocked end)
+maskToggle.MouseButton1Click:Connect(function()
+	if checkMaskMoved() then return end
+	win.Visible = not win.Visible
+	playSound(win.Visible and 1.15 or 0.9)
+	local s1 = TweenService:Create(maskToggle, TweenInfo.new(0.08), { Size = UDim2.new(0, 58, 0, 58) })
+	local s2 = TweenService:Create(maskToggle, TweenInfo.new(0.08), { Size = UDim2.new(0, 65, 0, 65) })
+	s1:Play()
+	s1.Completed:Connect(function()
+		if maskToggle.Parent then s2:Play() end
+	end)
+end)
+
+makeDraggable(win, headBar, nil)
+
+loadAuraState()
+if refreshAuraUI then refreshAuraUI() end
+
+if VirtualUser then
+	pcall(function()
+		LocalPlayer.Idled:Connect(function()
+			pcall(function()
+				VirtualUser:CaptureController()
+				VirtualUser:ClickButton2(Vector2.zero)
+			end)
+		end)
+	end)
+end
+
+UserInputService.InputBegan:Connect(function(inp, gp)
+	if inp.KeyCode == Enum.KeyCode.Space then
+		noclipJumpEnd = os.clock() + 0.55
+	end
+	if State.ClickTP and not gp and (inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1) then
+		local cam = workspace.CurrentCamera
+		local _, _, r = getRig()
+		if cam and r then
+			local ray = cam:ViewportPointToRay(inp.Position.X, inp.Position.Y)
+			local rp = RaycastParams.new()
+			rp.FilterType = Enum.RaycastFilterType.Exclude
+			local excl = {}
+			if LocalPlayer.Character then table.insert(excl, LocalPlayer.Character) end
+			if auraFolder then table.insert(excl, auraFolder) end
+			if crackRoot then table.insert(excl, crackRoot) end
+			rp.FilterDescendantsInstances = excl
+			local ok, hit = pcall(function() return workspace:Raycast(ray.Origin, ray.Direction * 1000, rp) end)
+			if ok and hit and hit.Position then
+				local rot = r.CFrame - r.Position
+				r.AssemblyLinearVelocity = Vector3.zero
+				r.CFrame = CFrame.new(hit.Position + Vector3.new(0, 3.2, 0)) * rot
+			end
+		end
+	end
+end)
+
+UserInputService.JumpRequest:Connect(function()
+	noclipJumpEnd = os.clock() + 0.55
+end)
+
+local function hookPlayer(p)
+	if not joinTimes[p] then joinTimes[p] = os.clock() end
+	if p ~= LocalPlayer then
+		if notifyFriendJoin then pcall(notifyFriendJoin, p) end
+		p.CharacterAdded:Connect(function()
+			task.defer(function()
+				updateTag(p)
+				refreshEsp()
+			end)
+		end)
+	end
+	updateTag(p)
+	refreshEsp()
+	syncTimeRows()
+end
+
+Players.PlayerAdded:Connect(function(p)
+	hookPlayer(p)
+	if pages[2].Visible and buildFriendsList then pcall(buildFriendsList) end
+	if pages[5].Visible and State.PlayerListOpen then pcall(buildPlayerList) end
+	if pages[6].Visible then pcall(updateTimeRows) end
+end)
+
+Players.PlayerRemoving:Connect(function(p)
+	joinTimes[p] = nil
+	friendEspSet[p] = nil
+	targetEspSet[p] = nil
+	clearEsp(p)
+	clearTag(p)
+	if timeLabels[p] then
+		pcall(function() timeLabels[p]:Destroy() end)
+		timeLabels[p] = nil
+	end
+	if spectatedFriend == p then spectatedFriend = nil end
+	if lastMimicPlr == p then lastMimicPlr = nil; clearMimic() end
+end)
+
+LocalPlayer.CharacterAdded:Connect(function(char)
+	stopFly()
+	local h = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 5)
+	clearHeadSit(h)
+	noclipAnchorY = nil
+	noclipJumpEnd = 0
+	airMoveDir = 0
+	airWalkWasMoving = false
+	if State.AirWalk then airY = nil end
+	table.clear(noclipParts)
+	clearMimic()
+	markCharacter(char)
+	task.defer(function()
+		if h then
+			if State.Speed then h.WalkSpeed = math.max(0, tonumber(State.SpeedVal) or 16) end
+			if State.Jump then setJump(h, math.max(0, tonumber(State.JumpVal) or 50)) end
+		end
+		updateTag(LocalPlayer)
+		if State.SpectateTarget then resetCam() end
+		if State.AuraEnabled then
+			local hrp = char:FindFirstChild("HumanoidRootPart")
+			if hrp then buildAura(char, hrp) end
+		end
+	end)
+end)
+
+if LocalPlayer.Character then markCharacter(LocalPlayer.Character) end
+for _, p in ipairs(Players:GetPlayers()) do hookPlayer(p) end
+
+RunService.Stepped:Connect(function()
+	local char, hum, hrp = getRig()
+	if not char or not hum or not hrp then return end
+	if State.Noclip then
+		applyNoclip(char, hum, true)
+		lockNoclipY(char, hum, hrp)
+	elseif next(noclipParts) ~= nil then
+		applyNoclip(char, hum, false)
+	end
+	applyAntiSit(hum, State.AntiSit)
+	if State.AntiSit and not State.HeadSit and (hum.Sit or hum.SeatPart) then
+		hum.Sit = false
+		hum.SeatPart = nil
+		unseatWelds(char)
+	end
+	if State.HeadSit then
+		local tPlr = findTargetPlr(getQuery())
+		local tChar = tPlr and tPlr.Character
+		local tRoot = tChar and tChar:FindFirstChild("HumanoidRootPart")
+		local tHead = tChar and tChar:FindFirstChild("Head")
+		if tRoot then
+			headSitActive = true
+			stepHeadSit(char, hum, hrp, tChar, tRoot, tHead)
+		end
+	end
+end)
+
+local lastStats = 0
+local lastTimeTick = 0
+local lastVisTick = 0
+local fpsAccTime = 0
+local fpsAccFrames = 0
+
+RunService.RenderStepped:Connect(function(dt)
+	local now = os.clock()
+	local sDt = math.clamp(dt, 0.001, 0.05)
+
+	fpsAccTime = fpsAccTime + dt
+	fpsAccFrames = fpsAccFrames + 1
+	if fpsAccTime >= 0.35 then
+		local fpsVal = math.clamp(math.floor((fpsAccFrames / fpsAccTime) + 0.5), 1, 240)
+		fpsBadge.Text = tostring(fpsVal) .. " FPS"
+		fpsAccTime = 0
+		fpsAccFrames = 0
+	end
+
+	topEyePupil.Position = UDim2.new(0.5 + math.cos(now * 2.2) * 0.12, -2, 0.5 + math.sin(now * 1.8) * 0.1, -2)
+
+	if now - lastStats >= 0.6 then
+		lastStats = now
+		topStatsLbl.Text = "PLAYERS: " .. tostring(#Players:GetPlayers()) .. " | PING: " .. tostring(getPingMs()) .. "ms"
+	end
+
+	if now - lastVisTick >= 0.25 then
+		lastVisTick = now
+		for _, p in ipairs(Players:GetPlayers()) do updateTag(p) end
+		refreshEsp()
+	end
+
+	if pages[6].Visible and (now - lastTimeTick >= 1) then
+		lastTimeTick = now
+		updateTimeRows()
+	end
+
+	if State.ChatSpam and (now - lastSpamTick >= 1.4) and State.SpamText ~= "" then
+		lastSpamTick = now
+		sendChat(State.SpamText)
+	end
+
+	local char, hum, hrp = getRig()
+	if not char or not hum or not hrp then return end
+
+	stepAura(now, char, hum, hrp)
+
+	if State.Noclip then
+		applyNoclip(char, hum, true)
+		lockNoclipY(char, hum, hrp)
+	end
+	if State.AntiSit and not State.HeadSit and (hum.Sit or hum.SeatPart) then
+		hum.Sit = false
+		hum.SeatPart = nil
+		unseatWelds(char)
+		hum:ChangeState(Enum.HumanoidStateType.Running)
+	end
+
+	local spdTarget = State.Speed and math.max(0, tonumber(State.SpeedVal) or 16) or 16
+	if State.Speed and hum.WalkSpeed ~= spdTarget then
+		hum.WalkSpeed = spdTarget
+	end
+	if State.Jump then
+		setJump(hum, math.max(0, tonumber(State.JumpVal) or 50))
+	end
+	if State.EmoteSpeed then
+		local eSpd = tonumber(State.EmoteVal) or 1
+		for _, tr in ipairs(getAnimTracks(hum)) do
+			if math.abs(tr.Speed - eSpd) > 0.01 then tr:AdjustSpeed(eSpd) end
+		end
+	end
+
+	if State.AirWalk then
+		pcall(function()
+			hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+			hum:SetStateEnabled(Enum.HumanoidStateType.Freefall, false)
+			hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+			hum:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
+			local st = (hum.MoveDirection.Magnitude > 0.05) and Enum.HumanoidStateType.Running or Enum.HumanoidStateType.Landed
+			if hum:GetState() ~= st then hum:ChangeState(st) end
+			for _, tr in ipairs(hum:GetPlayingAnimationTracks()) do
+				local nm = string.lower((tr.Animation and tr.Animation.Name) or "")
+				if string.find(nm, "fall", 1, true) or string.find(nm, "jump", 1, true) or string.find(nm, "climb", 1, true) then
+					tr:Stop(0.05)
+				end
+			end
+		end)
+		if airY == nil then airY = hrp.Position.Y end
+		if airMoveDir ~= 0 then
+			airY = airY + (airMoveDir * State.AirStep * math.clamp(dt * 60, 0.25, 2.5))
+		end
+		if hum.MoveDirection.Magnitude > 0.05 then
+			airWalkWasMoving = true
+			hum.WalkSpeed = spdTarget
+		else
+			if airWalkWasMoving then
+				airWalkWasMoving = false
+				hum.WalkSpeed = 0
+				task.defer(function()
+					if State.AirWalk and hum and hum.Parent then
+						hum.WalkSpeed = State.Speed and spdTarget or 16
+					end
+				end)
+			end
+			hrp.AssemblyLinearVelocity = Vector3.zero
+		end
+		local p = hrp.Position
+		hrp.AssemblyLinearVelocity = Vector3.zero
+		hrp.CFrame = CFrame.new(p.X, airY, p.Z) * (hrp.CFrame - p)
+	else
+		airWalkWasMoving = false
+	end
+
+	local tPlr = findTargetPlr(getQuery())
+	local tChar = tPlr and tPlr.Character
+	local tRoot = tChar and tChar:FindFirstChild("HumanoidRootPart")
+	local tHead = tChar and tChar:FindFirstChild("Head")
+	local tHum = tChar and tChar:FindFirstChildOfClass("Humanoid")
+
+	if State.SpectateTarget then
+		local cam = workspace.CurrentCamera
+		if cam and tHum then
+			if cam.CameraSubject ~= tHum or lastSpecHum ~= tHum then
+				cam.CameraSubject = tHum
+				lastSpecHum = tHum
+			end
+		elseif lastSpecHum ~= nil then
+			resetCam()
+		end
+	elseif lastSpecHum ~= nil then
+		resetCam()
+	end
+
+	if State.Mimic and tPlr then
+		stepMimic(char, hum, tPlr)
+	elseif next(mimicTracks) ~= nil then
+		clearMimic()
+	end
+
+	local didHS = false
+	if tRoot then
+		local tRatio = getAvatarRatio(tChar, tHead)
+		local look = tRoot.CFrame.LookVector
+		local flat = Vector3.new(look.X, 0, look.Z)
+		flat = (flat.Magnitude < 1e-4) and Vector3.new(0, 0, -1) or flat.Unit
+
+		if State.LoopTP then
+			hrp.CFrame = tRoot.CFrame * CFrame.new(0, 0, 3)
+		elseif State.FollowTarget then
+			local gy = groundYAt(tRoot.Position, tRoot.Position.Y)
+			local fy = math.min(tRoot.Position.Y, gy + (2.5 * getAvatarRatio(char, char:FindFirstChild("Head"))))
+			local bp = tRoot.Position - (flat * 3.5)
+			local goal = Vector3.new(bp.X, fy, bp.Z)
+			hrp.CFrame = CFrame.lookAt(hrp.Position:Lerp(goal, math.clamp(sDt * 10, 0, 1)), Vector3.new(tRoot.Position.X, fy, tRoot.Position.Z))
+		elseif State.Orbit then
+			orbitAngle = orbitAngle + (math.max(0.1, tonumber(State.OrbitSpeed) or 3.5) * sDt)
+			local ox = tRoot.Position.X + math.cos(orbitAngle) * 5
+			local oz = tRoot.Position.Z + math.sin(orbitAngle) * 5
+			hrp.CFrame = CFrame.new(Vector3.new(ox, tRoot.Position.Y, oz), tRoot.Position)
+		elseif State.HeadSit then
+			didHS = true
+			headSitActive = true
+			stepHeadSit(char, hum, hrp, tChar, tRoot, tHead)
+		else
+			local mode = nil
+			local mbSpd = math.max(0.1, tonumber(State.MultiBangSpeed) or 2.2)
+			if State.MultiBang then
+				if now - lastMultiTick >= (1 / mbSpd) then
+					lastMultiTick = now
+					multiIdx = (multiIdx % 3) + 1
+				end
+				mode = (multiIdx == 1 and "FaceBang") or (multiIdx == 2 and "Bang") or "FrontBang"
+			elseif State.FaceBang then mode = "FaceBang"
+			elseif State.FrontBang then mode = "FrontBang"
+			elseif State.Bang then mode = "Bang" end
+
+			if mode then
+				local osc = math.min((mode == "FaceBang" or State.MultiBang) and mbSpd or 3.5, 40)
+				local pulse = math.sin(now * (osc * 3.2)) * (0.42 * tRatio)
+				if mode == "FaceBang" then
+					local fc = tHead and tHead.Position or (tRoot.Position + Vector3.new(0, 1.5 * tRatio, 0))
+					local rad = (tHead and math.max(tHead.Size.Z, tHead.Size.X) * 0.5) or (0.6 * tRatio)
+					local pos = fc + (flat * (rad + (1.05 * tRatio) + pulse))
+					hrp.AssemblyLinearVelocity = Vector3.zero
+					hrp.AssemblyAngularVelocity = Vector3.zero
+					hrp.CFrame = CFrame.lookAt(pos, fc)
+				elseif mode == "FrontBang" then
+					local fp = tRoot.Position + (flat * (2.2 + pulse))
+					hrp.CFrame = CFrame.lookAt(fp, Vector3.new(tRoot.Position.X, fp.Y, tRoot.Position.Z))
+				else
+					hrp.CFrame = tRoot.CFrame * CFrame.new(0, 0, 2.2 + pulse)
+				end
+			end
+		end
+	end
+
+	if not didHS and headSitActive then clearHeadSit(hum) end
+
+	if State.Spin then
+		local ang = math.rad((tonumber(State.SpinVal) or 50) * 6 * sDt)
+		local p = hrp.Position
+		hrp.AssemblyLinearVelocity = Vector3.zero
+		hrp.CFrame = CFrame.new(p) * ((hrp.CFrame - p) * CFrame.Angles(0, ang, 0))
+	end
+end)
