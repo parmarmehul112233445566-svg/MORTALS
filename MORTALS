@@ -1,5 +1,5 @@
 -- ============================================================================
--- MORTAL HUB (FRESH FULL WORKING REWRITE)
+-- MORTAL HUB (CLEAN WORKING VERSION)
 -- ============================================================================
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -19,7 +19,7 @@ if not LocalPlayer then
 	LocalPlayer = Players.LocalPlayer
 end
 
-local function resolveGuiParent()
+local function getGuiParent()
 	local okP, pg = pcall(function()
 		return LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 10)
 	end)
@@ -41,10 +41,10 @@ local function resolveGuiParent()
 	return LocalPlayer
 end
 
-local PlayerGui = resolveGuiParent()
+local PlayerGui = getGuiParent()
 
 -- ============================================================================
--- CONSTANTS & OLD GUI CLEANUP
+-- CONSTANTS & CLEANUP
 -- ============================================================================
 local CREATOR = "MORTAL"
 local GANG = "MORTALS"
