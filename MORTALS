@@ -1,5 +1,5 @@
 -- ============================================================================
--- MORTAL HUB (CLEAN WORKING VERSION)
+-- MORTAL HUB (FULL FIXED & MERGED VERSION)
 -- ============================================================================
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -20,12 +20,6 @@ if not LocalPlayer then
 end
 
 local function getGuiParent()
-	local okP, pg = pcall(function()
-		return LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 10)
-	end)
-	if okP and typeof(pg) == "Instance" then
-		return pg
-	end
 	if type(gethui) == "function" then
 		local okG, g = pcall(gethui)
 		if okG and typeof(g) == "Instance" then
@@ -37,6 +31,12 @@ local function getGuiParent()
 	end)
 	if okC and typeof(cg) == "Instance" then
 		return cg
+	end
+	local okP, pg = pcall(function()
+		return LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 10)
+	end)
+	if okP and typeof(pg) == "Instance" then
+		return pg
 	end
 	return LocalPlayer
 end
@@ -54,7 +54,7 @@ local MASK_IMAGE = "rbxthumb://type=Asset&id=82847967470164&w=420&h=420"
 local MAX_LEVEL = 5
 
 local OLD_GUI_NAMES = {
-	"MortalEightHub", "MortalAuraColorWheelGUI", "MortalAirWalkPad",
+	"MortalGui", "MortalEightHub", "MortalAuraColorWheelGUI", "MortalAirWalkPad",
 	"PurpleMaskCustomUI", "MortalDeltaRecodeV4", "MortalCosmicRiftV48"
 }
 
@@ -62,6 +62,11 @@ for _, name in ipairs(OLD_GUI_NAMES) do
 	pcall(function()
 		local g1 = PlayerGui:FindFirstChild(name)
 		if g1 then g1:Destroy() end
+	end)
+	pcall(function()
+		local pg = LocalPlayer:FindFirstChild("PlayerGui")
+		local g0 = pg and pg:FindFirstChild(name)
+		if g0 then g0:Destroy() end
 	end)
 	pcall(function()
 		local cg = game:GetService("CoreGui")
@@ -148,7 +153,7 @@ local STAR_CFG = {
 	[5] = { rm = 9.5, vm = 1.62, burst = 60, sm = 1.62, sprm = 1.62, lb = 4.2, lr = 22 },
 }
 
-local ULT_CFG = { rm = 18.0, sm = 8.5, vm = 7.5 }
+local ULT_CFG = { rm = 18.0, sm = 8.5, vm = 7.5, shards = true, surge = true }
 
 -- ============================================================================
 -- STATE
@@ -227,10 +232,33 @@ local headSitActive = false
 local flyConn, flyVel, flyGyro = nil, nil, nil
 local flyAnimWasEnabled = false
 local syncFlyButton = nil
+local hoppingBusy = false
 
 -- ============================================================================
 -- HELPERS
 -- ============================================================================
+local function httpGetBody(url)
+	local rawBody = nil
+	local req = (syn and syn.request) or (http and http.request) or http_request or request
+	if type(req) == "function" then
+		local ok, res = pcall(function()
+			return req({ Url = url, Method = "GET" })
+		end)
+		if ok and type(res) == "table" and type(res.Body) == "string" and #res.Body > 0 then
+			rawBody = res.Body
+		end
+	end
+	if not rawBody then
+		local ok2, body = pcall(function()
+			return game:HttpGet(url)
+		end)
+		if ok2 and type(body) == "string" and #body > 0 then
+			rawBody = body
+		end
+	end
+	return rawBody
+end
+
 local function parseNum(raw, fallback, minVal)
 	local clean = tostring(raw or ""):gsub("[%s_,]", "")
 	if clean == "" then return fallback end
@@ -351,31 +379,38 @@ local function doRejoin()
 end
 
 local function doServerHop()
+	if hoppingBusy then return end
+	hoppingBusy = true
 	task.spawn(function()
 		local cursor = ""
 		local pool = {}
 		for _ = 1, 5 do
-			local url = "https://games.roblox.com/v1/games/" .. tostring(game.PlaceId) .. "/servers/Public?sortOrder=Asc&limit=100"
+			local url = "https://games.roblox.com/v1/games/" .. tostring(game.PlaceId) .. "/servers/Public?sortOrder=Desc&limit=100"
 			if cursor ~= "" then url = url .. "&cursor=" .. HttpService:UrlEncode(cursor) end
-			local ok, raw = pcall(function() return game:HttpGet(url) end)
-			if not ok or not raw then break end
+			local raw = httpGetBody(url)
+			if not raw then break end
 			local decOk, data = pcall(function() return HttpService:JSONDecode(raw) end)
 			if not decOk or type(data) ~= "table" or type(data.data) ~= "table" then break end
 			for _, srv in ipairs(data.data) do
-				if type(srv) == "table" and srv.id and srv.id ~= game.JobId then
-					if (tonumber(srv.maxPlayers) or 0) > (tonumber(srv.playing) or 0) then
-						table.insert(pool, srv.id)
+				if type(srv) == "table" and srv.id and tostring(srv.id) ~= tostring(game.JobId) then
+					local playing = tonumber(srv.playing) or 0
+					local maxPlr = tonumber(srv.maxPlayers) or 0
+					if maxPlr > 0 and playing < maxPlr then
+						table.insert(pool, tostring(srv.id))
 					end
 				end
 			end
 			if #pool > 0 or not data.nextPageCursor or data.nextPageCursor == "" then break end
-			cursor = data.nextPageCursor
+			cursor = tostring(data.nextPageCursor)
 		end
 		if #pool > 0 then
-			pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, pool[math.random(1, #pool)], LocalPlayer) end)
+			local chosen = pool[math.random(1, #pool)]
+			pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, chosen, LocalPlayer) end)
 		else
 			pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
 		end
+		task.wait(3)
+		hoppingBusy = false
 	end)
 end
 
@@ -1295,7 +1330,7 @@ local function bodyParts(char, hrp)
 			table.insert(list, d)
 		end
 	end
-	if #list == 0 then table.insert(list, hrp) end
+	if #list == 0 and hrp then table.insert(list, hrp) end
 	return list
 end
 
@@ -1530,6 +1565,7 @@ local function buildAura(char, hrp)
 	local extras = {}
 	local light = nil
 	local parts = bodyParts(char, hrp)
+	if #parts == 0 then return end
 
 	if mName == "SMOKE" then
 		local cfg = ult and ULT_CFG or (SMOKE_CFG[lvl] or SMOKE_CFG[1])
@@ -2049,7 +2085,6 @@ topEyeBtn.Activated:Connect(function()
 	playSound(State.TopEyeOpen and 1.15 or 0.9)
 end)
 
--- Main Window
 local win = Instance.new("Frame")
 win.Name = "MortalMainWindow"
 win.Size = UDim2.new(0, 440, 0, 320)
@@ -2353,7 +2388,11 @@ do
 	rej.Parent = actRow
 	Instance.new("UICorner", rej).CornerRadius = UDim.new(0, 7)
 	addStroke(rej, C_RING, 1, 0.3)
-	rej.MouseButton1Click:Connect(function() playSound(1.0); doRejoin() end)
+	rej.MouseButton1Click:Connect(function()
+		playSound(1.0)
+		rej.Text = "REJOINING..."
+		doRejoin()
+	end)
 
 	local hop = Instance.new("TextButton")
 	hop.Size = UDim2.new(0.5, -3, 1, 0)
@@ -2367,7 +2406,14 @@ do
 	hop.Parent = actRow
 	Instance.new("UICorner", hop).CornerRadius = UDim.new(0, 7)
 	addStroke(hop, C_RING, 1, 0.3)
-	hop.MouseButton1Click:Connect(function() playSound(1.0); doServerHop() end)
+	hop.MouseButton1Click:Connect(function()
+		playSound(1.0)
+		hop.Text = "HOPPING..."
+		doServerHop()
+		task.delay(3, function()
+			if hop and hop.Parent then hop.Text = "SERVER HOP" end
+		end)
+	end)
 
 	addToggle(p1, "LOCK 1ST EYE", function() return State.EyeLocked end, function(v)
 		State.EyeLocked = v
@@ -3292,8 +3338,8 @@ end)
 
 makeDraggable(win, headBar, nil)
 
-loadAuraState()
-if refreshAuraUI then refreshAuraUI() end
+pcall(loadAuraState)
+if refreshAuraUI then pcall(refreshAuraUI) end
 
 if VirtualUser then
 	pcall(function()
@@ -3342,59 +3388,59 @@ local function hookPlayer(p)
 		if notifyFriendJoin then pcall(notifyFriendJoin, p) end
 		p.CharacterAdded:Connect(function()
 			task.defer(function()
-				updateTag(p)
-				refreshEsp()
+				pcall(updateTag, p)
+				pcall(refreshEsp)
 			end)
 		end)
 	end
-	updateTag(p)
-	refreshEsp()
-	syncTimeRows()
+	pcall(updateTag, p)
+	pcall(refreshEsp)
+	pcall(syncTimeRows)
 end
 
 Players.PlayerAdded:Connect(function(p)
 	hookPlayer(p)
-	if pages[2].Visible and buildFriendsList then pcall(buildFriendsList) end
-	if pages[5].Visible and State.PlayerListOpen then pcall(buildPlayerList) end
-	if pages[6].Visible then pcall(updateTimeRows) end
+	if pages[2] and pages[2].Visible and buildFriendsList then pcall(buildFriendsList) end
+	if pages[5] and pages[5].Visible and State.PlayerListOpen then pcall(buildPlayerList) end
+	if pages[6] and pages[6].Visible then pcall(updateTimeRows) end
 end)
 
 Players.PlayerRemoving:Connect(function(p)
 	joinTimes[p] = nil
 	friendEspSet[p] = nil
 	targetEspSet[p] = nil
-	clearEsp(p)
-	clearTag(p)
+	pcall(clearEsp, p)
+	pcall(clearTag, p)
 	if timeLabels[p] then
 		pcall(function() timeLabels[p]:Destroy() end)
 		timeLabels[p] = nil
 	end
 	if spectatedFriend == p then spectatedFriend = nil end
-	if lastMimicPlr == p then lastMimicPlr = nil; clearMimic() end
+	if lastMimicPlr == p then lastMimicPlr = nil; pcall(clearMimic) end
 end)
 
 LocalPlayer.CharacterAdded:Connect(function(char)
-	stopFly()
+	pcall(stopFly)
 	local h = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 5)
-	clearHeadSit(h)
+	pcall(clearHeadSit, h)
 	noclipAnchorY = nil
 	noclipJumpEnd = 0
 	airMoveDir = 0
 	airWalkWasMoving = false
 	if State.AirWalk then airY = nil end
 	table.clear(noclipParts)
-	clearMimic()
+	pcall(clearMimic)
 	markCharacter(char)
 	task.defer(function()
 		if h then
 			if State.Speed then h.WalkSpeed = math.max(0, tonumber(State.SpeedVal) or 16) end
 			if State.Jump then setJump(h, math.max(0, tonumber(State.JumpVal) or 50)) end
 		end
-		updateTag(LocalPlayer)
-		if State.SpectateTarget then resetCam() end
+		pcall(updateTag, LocalPlayer)
+		if State.SpectateTarget then pcall(resetCam) end
 		if State.AuraEnabled then
 			local hrp = char:FindFirstChild("HumanoidRootPart")
-			if hrp then buildAura(char, hrp) end
+			if hrp then pcall(buildAura, char, hrp) end
 		end
 	end)
 end)
@@ -3457,13 +3503,13 @@ RunService.RenderStepped:Connect(function(dt)
 
 	if now - lastVisTick >= 0.25 then
 		lastVisTick = now
-		for _, p in ipairs(Players:GetPlayers()) do updateTag(p) end
-		refreshEsp()
+		for _, p in ipairs(Players:GetPlayers()) do pcall(updateTag, p) end
+		pcall(refreshEsp)
 	end
 
-	if pages[6].Visible and (now - lastTimeTick >= 1) then
+	if pages[6] and pages[6].Visible and (now - lastTimeTick >= 1) then
 		lastTimeTick = now
-		updateTimeRows()
+		pcall(updateTimeRows)
 	end
 
 	if State.ChatSpam and (now - lastSpamTick >= 1.4) and State.SpamText ~= "" then
@@ -3474,7 +3520,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local char, hum, hrp = getRig()
 	if not char or not hum or not hrp then return end
 
-	stepAura(now, char, hum, hrp)
+	pcall(stepAura, now, char, hum, hrp)
 
 	if State.Noclip then
 		applyNoclip(char, hum, true)
