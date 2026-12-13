@@ -84,16 +84,16 @@ cleanupOldGuis()
 -- ============================================================================
 -- 3. COLORS & PRESETS
 -- ============================================================================
-local C_BG = Color3.fromRGB(16, 14, 22)
-local C_CARD = Color3.fromRGB(24, 21, 33)
-local C_CARD_ALT = Color3.fromRGB(32, 28, 44)
+local C_BG = Color3.fromRGB(18, 16, 24)
+local C_CARD = Color3.fromRGB(24, 21, 32)
+local C_CARD_ALT = Color3.fromRGB(32, 28, 42)
 local C_ON = Color3.fromRGB(165, 55, 255)
-local C_OFF = Color3.fromRGB(40, 36, 52)
+local C_OFF = Color3.fromRGB(40, 36, 54)
 local C_RING = Color3.fromRGB(185, 85, 255)
 local C_RIFT = Color3.fromRGB(115, 25, 210)
 local C_NEON = Color3.fromRGB(220, 140, 255)
-local C_TEXT = Color3.fromRGB(242, 240, 250)
-local C_SUB = Color3.fromRGB(175, 168, 196)
+local C_TEXT = Color3.fromRGB(242, 240, 248)
+local C_SUB = Color3.fromRGB(178, 170, 198)
 
 local AURA_MODES = {
 	"COLUMN",
@@ -352,7 +352,7 @@ local function doServerHop(onStatus)
 		if onStatus then
 			onStatus("No Server Found")
 			task.wait(1.5)
-			onStatus("SERVER HOP")
+			onStatus("Server Hop")
 		end
 	end)
 end
@@ -1600,7 +1600,7 @@ local topTitle = Instance.new("TextLabel")
 topTitle.Size = UDim2.new(1, -80, 1, 0)
 topTitle.Position = UDim2.new(0, 12, 0, 0)
 topTitle.BackgroundTransparency = 1
-topTitle.Text = CREATOR .. " HUB  |  " .. GANG
+topTitle.Text = "Made by " .. CREATOR .. "  |  " .. GANG
 topTitle.TextColor3 = C_NEON
 topTitle.Font = Enum.Font.GothamBlack
 topTitle.TextSize = 13
@@ -1855,35 +1855,56 @@ end
 do
 	local f = tabFrames["Info"]
 
+	local linesBox = Instance.new("Frame")
+	linesBox.Size = UDim2.new(1, 0, 0, 58)
+	linesBox.BackgroundColor3 = C_CARD_ALT
+	linesBox.BorderSizePixel = 0
+	linesBox.Parent = f
+	local lStroke = Instance.new("UIStroke", linesBox)
+	lStroke.Color = C_ON
+	lStroke.Thickness = 1.2
+	lStroke.LineJoinMode = Enum.LineJoinMode.Miter
+
+	local l1 = Instance.new("TextLabel")
+	l1.Size = UDim2.new(1, -12, 0, 22)
+	l1.Position = UDim2.new(0, 6, 0, 4)
+	l1.BackgroundTransparency = 1
+	l1.Text = "Legends don't beg for respect, Mortal takes it by force."
+	l1.TextColor3 = C_TEXT
+	l1.Font = Enum.Font.GothamSemibold
+	l1.TextSize = 10.5
+	l1.TextXAlignment = Enum.TextXAlignment.Left
+	l1.Parent = linesBox
+
+	local l2 = Instance.new("TextLabel")
+	l2.Size = UDim2.new(1, -12, 0, 22)
+	l2.Position = UDim2.new(0, 6, 0, 28)
+	l2.BackgroundTransparency = 1
+	l2.Text = "One name, one gang, zero mercy in every server."
+	l2.TextColor3 = C_NEON
+	l2.Font = Enum.Font.GothamSemibold
+	l2.TextSize = 10.5
+	l2.TextXAlignment = Enum.TextXAlignment.Left
+	l2.Parent = linesBox
+
 	local card = Instance.new("Frame")
-	card.Size = UDim2.new(1, 0, 0, 74)
+	card.Size = UDim2.new(1, 0, 0, 68)
 	card.BackgroundColor3 = C_CARD_ALT
 	card.BorderSizePixel = 0
 	card.Parent = f
 	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 6)
 
 	local av = Instance.new("ImageLabel")
-	av.Size = UDim2.new(0, 52, 0, 52)
-	av.Position = UDim2.new(0, 10, 0.5, -26)
+	av.Size = UDim2.new(0, 48, 0, 48)
+	av.Position = UDim2.new(0, 10, 0.5, -24)
 	av.BackgroundColor3 = C_BG
 	av.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(LocalPlayer.UserId) .. "&w=150&h=150"
 	av.Parent = card
 	Instance.new("UICorner", av).CornerRadius = UDim.new(1, 0)
 
-	local crLbl = Instance.new("TextLabel")
-	crLbl.Size = UDim2.new(1, -76, 0, 20)
-	crLbl.Position = UDim2.new(0, 70, 0, 8)
-	crLbl.BackgroundTransparency = 1
-	crLbl.Text = "Made by " .. CREATOR .. "  |  Gang: " .. GANG
-	crLbl.TextColor3 = C_NEON
-	crLbl.Font = Enum.Font.GothamBlack
-	crLbl.TextSize = 12
-	crLbl.TextXAlignment = Enum.TextXAlignment.Left
-	crLbl.Parent = card
-
 	local usrLbl = Instance.new("TextLabel")
-	usrLbl.Size = UDim2.new(1, -76, 0, 18)
-	usrLbl.Position = UDim2.new(0, 70, 0, 28)
+	usrLbl.Size = UDim2.new(1, -72, 0, 20)
+	usrLbl.Position = UDim2.new(0, 66, 0, 10)
 	usrLbl.BackgroundTransparency = 1
 	usrLbl.Text = LocalPlayer.DisplayName .. " (@" .. LocalPlayer.Name .. ")"
 	usrLbl.TextColor3 = C_TEXT
@@ -1893,10 +1914,10 @@ do
 	usrLbl.Parent = card
 
 	local idLbl = Instance.new("TextLabel")
-	idLbl.Size = UDim2.new(1, -76, 0, 16)
-	idLbl.Position = UDim2.new(0, 70, 0, 46)
+	idLbl.Size = UDim2.new(1, -72, 0, 18)
+	idLbl.Position = UDim2.new(0, 66, 0, 32)
 	idLbl.BackgroundTransparency = 1
-	idLbl.Text = "User ID: " .. tostring(LocalPlayer.UserId)
+	idLbl.Text = "ID: " .. tostring(LocalPlayer.UserId) .. "  |  " .. GANG
 	idLbl.TextColor3 = C_SUB
 	idLbl.Font = Enum.Font.GothamSemibold
 	idLbl.TextSize = 11
@@ -1941,7 +1962,7 @@ do
 		end)
 	end)
 
-	makeToggleRow(f, "LOCK 1ST EYE (DRAG LOCK)", State.LockToggle, function(v)
+	makeToggleRow(f, "LOCK 1ST EYE", State.LockToggle, function(v)
 		State.LockToggle = v
 	end)
 end
@@ -2107,7 +2128,7 @@ do
 		State.EmoteSpeedEnabled = on
 	end)
 
-	makeToggleRow(f, "AIR WALK (UP/DOWN PAD)", State.AirWalk, function(on)
+	makeToggleRow(f, "AIR WALK", State.AirWalk, function(on)
 		setAirWalk(on)
 		airPadFrame.Visible = on
 	end)
@@ -2326,6 +2347,7 @@ do
 	colorStatusLbl.Parent = f
 
 	local pickerCard = Instance.new("Frame")
+	pickerCard.Name = "MortalAuraColorWheelGUI"
 	pickerCard.Size = UDim2.new(1, 0, 0, 174)
 	pickerCard.BackgroundColor3 = C_CARD_ALT
 	pickerCard.BorderSizePixel = 0
